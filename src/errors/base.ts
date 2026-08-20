@@ -1,13 +1,3 @@
-// 1. MUST BE AT THE TOP LEVEL OF THE FILE
-declare global {
-  interface ErrorConstructor {
-    captureStackTrace?(
-      targetObject: object,
-      constructorOpt?: (...args: unknown[]) => unknown,
-    ): void;
-  }
-}
-
 export type ErrorCode =
   | 'PACKAGE_NOT_FOUND'
   | 'VERSION_RESOLUTION_ERROR'
@@ -17,7 +7,7 @@ export type ErrorCode =
   | 'NETWORK_ERROR'
   | 'FILE_SYSTEM_ERROR';
 
-export class MyPmError extends Error {
+export class YongheeError extends Error {
   public readonly code: ErrorCode;
   public readonly details?: Record<string, unknown>;
 
@@ -28,12 +18,15 @@ export class MyPmError extends Error {
     if (details !== undefined) {
       this.details = details;
     }
-     
-    Error.captureStackTrace?.(this, this.constructor as (...args: unknown[]) => unknown);
+
+    const errorWithV8 = Error as unknown as {
+      captureStackTrace?: (targetObject: object, constructorOpt?: object) => void;
+    };
+    errorWithV8.captureStackTrace?.(this, this.constructor);
   }
 }
 
-export class PackageNotFoundError extends MyPmError {
+export class PackageNotFoundError extends YongheeError {
   constructor(packageName: string, registryUrl?: string) {
     super(
       `Package "${packageName}" not found${registryUrl ? ` in registry "${registryUrl}"` : ''}.`,
@@ -43,7 +36,7 @@ export class PackageNotFoundError extends MyPmError {
   }
 }
 
-export class VersionResolutionError extends MyPmError {
+export class VersionResolutionError extends YongheeError {
   constructor(packageName: string, semverRange: string, availableVersions: string[] = []) {
     super(
       `Could not satisfy range "${semverRange}" for package "${packageName}".`,
@@ -53,7 +46,7 @@ export class VersionResolutionError extends MyPmError {
   }
 }
 
-export class IntegrityMismatchError extends MyPmError {
+export class IntegrityMismatchError extends YongheeError {
   constructor(packageName: string, expected: string, actual: string) {
     super(
       `Integrity check failed for "${packageName}". Expected: ${expected}, Got: ${actual}`,
@@ -63,7 +56,7 @@ export class IntegrityMismatchError extends MyPmError {
   }
 }
 
-export class ManifestParseError extends MyPmError {
+export class ManifestParseError extends YongheeError {
   constructor(filePath: string, cause?: unknown) {
     super(
       `Failed to parse package manifest at "${filePath}".`,

@@ -1,33 +1,43 @@
 {
   "name": "yonghee",
-  "version": "0.1.0",
-  "description": "A custom toy package manager built from scratch",
+  "version": "0.0.1",
+  "description": "An independent, npm-compatible package manager for the JavaScript/Node.js ecosystem.",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "bin": {
-    "yonghee": "./dist/cli/index.js"
+    "yonghee": "./dist/bin/yonghee.js"
   },
-  "files": [
-    "dist"
-  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
-    "build": "tsc",
-    "build:watch": "tsc --watch",
-    "lint": "eslint src --ext .ts",
-    "lint:fix": "eslint src --ext .ts --fix",
-    "format": "prettier --write \"src/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\"",
-    "clean": "rimraf dist"
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "tsc -p tsconfig.json && node --test dist/**/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "keywords": [
+    "package-manager",
+    "npm",
+    "cli"
+  ],
+  "license": "MIT",
   "devDependencies": {
-    "@types/node": "^20.19.43",
+    "@types/node": "^20.14.0",
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.0",
-    "prettier": "^3.2.5",
-    "rimraf": "^5.0.5",
-    "typescript": "^5.8.3"
+    "eslint-config-prettier": "^9.1.2",
+    "prettier": "^3.3.2",
+    "typescript": "^5.5.3",
+    "typescript-eslint": "^8.67.0"
+  },
+  "dependencies": {
+    "semver": "^7.6.2"
   }
 }

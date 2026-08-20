@@ -1,63 +1,44 @@
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'silent';
+/**
+ * Logging levels, ordered from most to least verbose.
+ * A logger configured at level X emits X and everything below it in severity
+ * (debug < info < warn < error), matching common logging-library conventions.
+ */
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+/**
+ * Structured metadata attached to a log line. Kept as a plain object
+ * (not a string) so a future JSON-output mode (`--json`) can serialize
+ * it directly without re-parsing formatted text.
+ */
+export type LogMeta = Record<string, unknown>;
+
+/**
+ * The logging interface every layer of yonghee depends on.
+ *
+ * Domain code (resolver, installer, cache, etc.) should receive a Logger
+ * via constructor/parameter injection and never import a concrete
+ * implementation or call `console.*` directly — see ARCHITECTURE.md §19.
+ */
 export interface Logger {
-  debug(message: string, ...args: unknown[]): void;
-  info(message: string, ...args: unknown[]): void;
-  warn(message: string, ...args: unknown[]): void;
-  error(message: string, error?: Error | unknown): void;
+  debug(message: string, meta?: LogMeta): void;
+  info(message: string, meta?: LogMeta): void;
+  warn(message: string, meta?: LogMeta): void;
+  error(message: string, meta?: LogMeta): void;
+
+  /**
+   * Returns a child logger that automatically merges `meta` into every
+   * call, useful for tagging a whole operation (e.g. { packageName }).
+   */
+  child(meta: LogMeta): Logger;
 }
 
-const LOG_PRIORITY: Record<LogLevel, number> = {
-  debug: 10,
-  info: 20,
-  warn: 30,
-  error: 40,
-  silent: 50,
+const LEVEL_ORDER: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
 };
 
-export class ConsoleLogger implements Logger {
-  private currentLevel: LogLevel;
-
-  constructor(level: LogLevel = 'info') {
-    this.currentLevel = level;
-  }
-
-  public setLevel(level: LogLevel): void {
-    this.currentLevel = level;
-  }
-
-  private shouldLog(targetLevel: LogLevel): boolean {
-    return LOG_PRIORITY[targetLevel] >= LOG_PRIORITY[this.currentLevel];
-  }
-
-  debug(message: string, ...args: unknown[]): void {
-    if (this.shouldLog('debug')) {
-      // eslint-disable-next-line no-console
-      console.warn(`[DEBUG] ${message}`, ...args);
-    }
-  }
-
-  info(message: string, ...args: unknown[]): void {
-    if (this.shouldLog('info')) {
-      // eslint-disable-next-line no-console
-      console.info(`info: ${message}`, ...args);
-    }
-  }
-
-  warn(message: string, ...args: unknown[]): void {
-    if (this.shouldLog('warn')) {
-      console.warn(`\x1b[33mwarn\x1b[0m: ${message}`, ...args);
-    }
-  }
-
-  error(message: string, error?: Error | unknown): void {
-    if (this.shouldLog('error')) {
-      console.error(`\x1b[31merror\x1b[0m: ${message}`);
-      if (error) {
-        console.error(error);
-      }
-    }
-  }
+export function isLevelEnabled(configured: LogLevel, candidate: LogLevel): boolean {
+  return LEVEL_ORDER[candidate] >= LEVEL_ORDER[configured];
 }
-
-export const logger = new ConsoleLogger();
