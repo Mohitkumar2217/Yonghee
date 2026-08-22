@@ -14,7 +14,15 @@ test('seedDirs pre-creates a directory and its ancestors', async () => {
 
 test('writing to a path whose parent was never created fails, like a real filesystem', async () => {
   const fs = new InMemoryFileSystem(); // no seed dirs — only "/" exists
-  await assert.rejects(() => fs.writeFile('/nowhere/file.txt', 'x'));
+
+  let thrown: unknown;
+  try {
+    await fs.writeFile('/nowhere/file.txt', 'x');
+  } catch (error) {
+    thrown = error;
+  }
+
+  assert.ok(thrown instanceof Error, 'expected writeFile to reject, but it resolved successfully');
 });
 
 test('two independent instances do not share state', async () => {
@@ -24,4 +32,16 @@ test('two independent instances do not share state', async () => {
   await a.writeFile('/work/only-in-a.txt', 'x');
   assert.equal(await a.exists('/work/only-in-a.txt'), true);
   assert.equal(await b.exists('/work/only-in-a.txt'), false);
+});
+
+test('a synchronous throw inside writeFile surfaces as a Promise rejection, not a thrown exception', () => { 
+  const fs = new InMemoryFileSystem();
+  const result = fs.writeFile('/nowhere/file.txt', 'x');
+
+  assert.ok(
+    result instanceof Promise,
+    'writeFile() must always return a Promise, even on its error path — check it is declared `async`',
+  );
+ 
+  result.catch(() => undefined);
 });
