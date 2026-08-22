@@ -15,10 +15,10 @@ interface DirEntry {
 }
 
 type Entry = FileEntry | DirEntry;
- 
+
 export class InMemoryFileSystem implements FileSystem {
   private readonly entries = new Map<string, Entry>();
- 
+
   public constructor(seedDirs: readonly string[] = []) {
     // The root always "exists" as a directory.
     this.entries.set(path.normalize('/'), { type: 'dir', mtimeMs: Date.now() });
@@ -39,7 +39,7 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async exists(target: string): Promise<boolean> {
-    return this.entries.has(this.norm(target));
+    return Promise.resolve(this.entries.has(this.norm(target)));
   }
 
   public async readFile(target: string): Promise<Buffer> {
@@ -47,10 +47,10 @@ export class InMemoryFileSystem implements FileSystem {
     if (!entry || entry.type !== 'file') {
       throw new FilesystemError('readFile', target, 'ENOENT: no such file');
     }
-    return Buffer.from(entry.data);
+    return Promise.resolve(Buffer.from(entry.data));
   }
 
-  public async writeFile(target: string, data: Buffer | string): Promise<void> {
+  public writeFile(target: string, data: Buffer | string): Promise<void> {
     const key = this.norm(target);
     this.assertParentIsDir(key, 'writeFile');
     this.entries.set(key, {
@@ -58,6 +58,7 @@ export class InMemoryFileSystem implements FileSystem {
       data: Buffer.isBuffer(data) ? Buffer.from(data) : Buffer.from(data, 'utf8'),
       mtimeMs: Date.now(),
     });
+    return Promise.resolve();
   }
 
   public async mkdir(target: string, options?: { recursive?: boolean }): Promise<void> {
@@ -151,7 +152,7 @@ export class InMemoryFileSystem implements FileSystem {
     if (!entry || entry.type !== 'dir') {
       throw new FilesystemError('readdir', target, 'ENOENT: not a directory');
     }
-    return this.childrenOf(key).map((child) => path.basename(child));
+    return Promise.resolve(this.childrenOf(key).map((child) => path.basename(child)));
   }
 
   public async stat(
@@ -159,11 +160,11 @@ export class InMemoryFileSystem implements FileSystem {
   ): Promise<{ size: number; mtimeMs: number; isDirectory: boolean } | null> {
     const entry = this.entries.get(this.norm(target));
     if (!entry) return null;
-    return {
+    return Promise.resolve({
       size: entry.type === 'file' ? entry.data.byteLength : 0,
       mtimeMs: entry.mtimeMs,
       isDirectory: entry.type === 'dir',
-    };
+    });
   }
 
   /** Direct (non-recursive) children of a directory key. */
