@@ -1,6 +1,5 @@
-/* eslint-disable no-console -- this is the one module allowed to touch console.* directly */
-import type { Logger, LogLevel, LogMeta } from './Logger.js';
-import { isLevelEnabled } from './Logger.js';
+import type { Logger, LogLevel, LogMeta } from './logger.js';
+import { isLevelEnabled } from './logger.js';
 
 type ConsoleSink = {
   debug: (...args: unknown[]) => void;
@@ -9,29 +8,18 @@ type ConsoleSink = {
   error: (...args: unknown[]) => void;
 };
 
-interface ConsoleLoggerOptions {
-  /** Minimum level to emit. Defaults to "info". `--verbose` should pass "debug", `--quiet` should pass "error". */
-  level?: LogLevel;
-  /** Injectable for tests; defaults to the real console. */
+interface ConsoleLoggerOptions { 
+  level?: LogLevel; 
   sink?: ConsoleSink;
 }
-
-/**
- * Default Logger implementation: writes human-readable lines to the console.
- *
- * warn/error go to stderr-equivalents (console.warn/console.error), so
- * piping stdout (e.g. `yonghee list | grep foo`) doesn't get polluted
- * with diagnostic noise.
- */
+ 
 export class ConsoleLogger implements Logger {
   private readonly level: LogLevel;
   private readonly sink: ConsoleSink;
   private readonly baseMeta: LogMeta;
 
   public constructor(options: ConsoleLoggerOptions = {}) {
-    this.level = options.level ?? 'info';
-    // Access the runtime console through globalThis so this module does not
-    // require the DOM library's global `console` declaration.
+    this.level = options.level ?? 'info'; 
     this.sink = options.sink ?? (globalThis as typeof globalThis & { console: ConsoleSink }).console;
     this.baseMeta = {};
   }

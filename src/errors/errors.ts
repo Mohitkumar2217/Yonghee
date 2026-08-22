@@ -1,8 +1,5 @@
 import { MyPmError } from './MyPmError.js';
-
-/**
- * A requested package (or version) does not exist in the registry.
- */
+ 
 export class PackageNotFoundError extends MyPmError {
   public readonly code = 'PACKAGE_NOT_FOUND';
 
@@ -15,10 +12,7 @@ export class PackageNotFoundError extends MyPmError {
     );
   }
 }
-
-/**
- * No published version of a package satisfies the requested semver range.
- */
+ 
 export class VersionResolutionError extends MyPmError {
   public readonly code = 'VERSION_RESOLUTION_FAILED';
 
@@ -29,14 +23,8 @@ export class VersionResolutionError extends MyPmError {
       { packageName, range, availableVersions },
     );
   }
-}
+} 
 
-/**
- * A peer dependency range could not be satisfied by anything in scope.
- * (Regular transitive conflicts are NOT errors — they're resolved via
- * hoist/nest, per ARCHITECTURE.md §5.4. This is specifically for the
- * peer-dependency case, which is not silently duplicated.)
- */
 export class DependencyConflictError extends MyPmError {
   public readonly code = 'DEPENDENCY_CONFLICT';
 
@@ -53,11 +41,7 @@ export class DependencyConflictError extends MyPmError {
     );
   }
 }
-
-/**
- * Any network-layer failure that isn't more specifically classified
- * (timeout, connection reset, non-2xx after retries exhausted, etc).
- */
+ 
 export class NetworkError extends MyPmError {
   public readonly code = 'NETWORK_ERROR';
 
@@ -68,12 +52,8 @@ export class NetworkError extends MyPmError {
       attempts,
     });
   }
-}
+} 
 
-/**
- * Downloaded bytes do not match the expected integrity hash
- * (from registry metadata or from the lockfile).
- */
 export class IntegrityError extends MyPmError {
   public readonly code = 'INTEGRITY_MISMATCH';
 
@@ -84,12 +64,8 @@ export class IntegrityError extends MyPmError {
       actual,
     });
   }
-}
+} 
 
-/**
- * Tarball extraction was aborted — e.g. a path-traversal attempt,
- * an unsafe symlink, or a corrupt archive.
- */
 export class ExtractionError extends MyPmError {
   public readonly code = 'EXTRACTION_FAILED';
 
@@ -103,11 +79,6 @@ export class ExtractionError extends MyPmError {
   }
 }
 
-/**
- * The lockfile is malformed, has an unsupported version, or fails
- * validation against the current manifest in a way that can't be
- * auto-reconciled.
- */
 export class LockfileError extends MyPmError {
   public readonly code = 'LOCKFILE_ERROR';
 
@@ -118,12 +89,7 @@ export class LockfileError extends MyPmError {
     );
   }
 }
-
-/**
- * An unexpected filesystem failure. Domain code should only throw this
- * at a boundary where a raw fs error was caught and needs to become a
- * MyPmError — it should not be the primary error type used internally.
- */
+ 
 export class FilesystemError extends MyPmError {
   public readonly code = 'FILESYSTEM_ERROR';
 
@@ -135,11 +101,7 @@ export class FilesystemError extends MyPmError {
     });
   }
 }
-
-/**
- * package.json is missing, malformed, or fails validation
- * (bad name, invalid version, unparsable dependency range, etc).
- */
+ 
 export class ManifestError extends MyPmError {
   public readonly code = 'MANIFEST_ERROR';
 
@@ -155,11 +117,7 @@ export class ManifestError extends MyPmError {
     );
   }
 }
-
-/**
- * Configuration is invalid — e.g. an unknown registry URL scheme,
- * a negative concurrency limit, or a malformed .yongheerc.
- */
+ 
 export class ConfigError extends MyPmError {
   public readonly code = 'CONFIG_ERROR';
 

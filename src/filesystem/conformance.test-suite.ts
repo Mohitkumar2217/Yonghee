@@ -2,18 +2,7 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 
 import type { FileSystem } from './FileSystem.js';
-
-/**
- * A single battery of behavioral tests run against any {@link FileSystem}
- * implementation, so NodeFileSystem and InMemoryFileSystem are held to
- * the exact same contract instead of drifting apart silently.
- *
- * Returns a promise that resolves once every subtest has finished, so
- * callers can `await` it before doing any teardown (e.g. removing a real
- * temp directory) — Node's test runner does not automatically wait for
- * subtests spawned without being awaited when the parent test function is
- * synchronous.
- */
+ 
 export async function runFileSystemConformanceSuite(
   t: TestContext,
   makeFs: () => FileSystem,
