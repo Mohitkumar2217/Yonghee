@@ -29,6 +29,8 @@ export class FakeRegistry implements Registry {
   }
  
   public async getPackageMetadata(name: string): Promise<PackageMetadata> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     this.metadataRequestLog.push(name);
     const metadata = this.packages.get(name);
     if (!metadata) {

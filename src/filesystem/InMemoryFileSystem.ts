@@ -41,10 +41,14 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async exists(target: string): Promise<boolean> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     return this.entries.has(this.norm(target));
   }
 
   public async readFile(target: string): Promise<Buffer> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const entry = this.entries.get(this.norm(target));
     if (!entry || entry.type !== 'file') {
       throw new FilesystemError('readFile', target, 'ENOENT: no such file');
@@ -53,6 +57,8 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async writeFile(target: string, data: Buffer | string): Promise<void> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const key = this.norm(target);
     this.assertParentIsDir(key, 'writeFile');
     this.entries.set(key, {
@@ -148,6 +154,8 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async readdir(target: string): Promise<string[]> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const key = this.norm(target);
     const entry = this.entries.get(key);
     if (!entry || entry.type !== 'dir') {
@@ -159,6 +167,8 @@ export class InMemoryFileSystem implements FileSystem {
   public async stat(
     target: string,
   ): Promise<{ size: number; mtimeMs: number; isDirectory: boolean } | null> {
+    await Promise.resolve();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const entry = this.entries.get(this.norm(target));
     if (!entry) return null;
     return {

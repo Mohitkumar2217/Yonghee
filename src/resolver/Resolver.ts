@@ -155,13 +155,7 @@ export class Resolver {
       this.enqueueDependenciesOf(key, versionMetadata, ctx.queue);
     }
   }
-
-  /**
-   * Picks a version for `item`, applying dedup and conflict rules
-   * (§5.3/§5.4). Returns `undefined` (having already logged a warning)
-   * for a best-effort (optional/peer) dependency that can't be
-   * satisfied — never throws for those.
-   */
+ 
   private selectVersion(
     item: WorkItem,
     availableVersions: readonly string[],
@@ -234,16 +228,7 @@ export class Resolver {
     // only the ROOT manifest's own devDependencies matter, matching
     // real npm behavior. See seedRootWorkItems.
   }
-
-  /**
-   * Computes `devOnly` for every node and builds the final graph.
-   * A node is devOnly only if EVERY path from root to it passes through
-   * a root-level 'dev' edge. Since transitive devDependencies are never
-   * expanded (enqueueDependenciesOf never emits 'dev'-typed edges),
-   * 'dev' edges only ever originate at "root" — which keeps this
-   * reachability computation a simple one: walk every non-dev edge
-   * reachable from root, and anything not reached that way is devOnly.
-   */
+ 
   private finalize(rawNodes: Map<string, RawNodeData>, rawEdges: RawEdge[]): DependencyGraph {
     const edgesByParent = new Map<string, RawEdge[]>();
     for (const edge of rawEdges) {
