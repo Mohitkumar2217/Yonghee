@@ -3,33 +3,14 @@ import type { FileSystem } from '../filesystem/index.js';
 import type { Registry } from './Registry.js';
 import type { PackageMetadata, VersionMetadata } from './types.js';
 
-export interface FakeRegistryOptions {
-  /**
-   * Optional FileSystem to write fake tarball bytes into on
-   * `downloadPackage` calls. Omit it if a test never calls
-   * `downloadPackage` (e.g. resolver tests, which only ever call
-   * `getPackageMetadata`).
-   */
+export interface FakeRegistryOptions { 
   fileSystem?: FileSystem;
 }
-
-/**
- * In-memory {@link Registry} implementation, seeded up front from a set
- * of {@link PackageMetadata} fixtures (see `fixtures.ts`). This is what
- * lets the resolver (Day 6+) be built and tested against realistic,
- * deterministic package data before a single real network request is
- * made — see ARCHITECTURE.md §21's fake-registry testing strategy.
- */
+ 
 export class FakeRegistry implements Registry {
   private readonly packages = new Map<string, PackageMetadata>();
   private readonly fileSystem: FileSystem | undefined;
-
-  /**
-   * Every `getPackageMetadata` call, in order, recorded for tests that
-   * want to assert on request *counts* — e.g. "the resolver should only
-   * fetch each package's metadata once per resolve() call, even if
-   * multiple dependents request it" (ARCHITECTURE.md §5.6).
-   */
+ 
   public readonly metadataRequestLog: string[] = [];
 
   public constructor(
@@ -46,15 +27,7 @@ export class FakeRegistry implements Registry {
   public seed(metadata: PackageMetadata): void {
     this.packages.set(metadata.name, metadata);
   }
-
-  // This method MUST stay declared `async` even though its body is a
-  // synchronous in-memory lookup with no `await` — because it can throw
-  // (PackageNotFoundError). A non-async function that throws does so
-  // synchronously, not as a Promise rejection, which breaks every real
-  // caller doing `.catch(...)` on it (see the regression test in
-  // filesystem/InMemoryFileSystem.specific.test.ts for the exact
-  // failure mode this caused once already in this repo).
-  // eslint-disable-next-line @typescript-eslint/require-await
+ 
   public async getPackageMetadata(name: string): Promise<PackageMetadata> {
     this.metadataRequestLog.push(name);
     const metadata = this.packages.get(name);
@@ -85,10 +58,7 @@ export class FakeRegistry implements Registry {
   ): Promise<{ integrity: string }> {
     const versionMetadata = await this.getPackageVersion(name, version);
 
-    if (this.fileSystem) {
-      // Not a real tarball — just enough fake content for tests that
-      // exercise the download → cache → extract pipeline end-to-end
-      // (Day 9+) without needing real gzip/tar bytes.
+    if (this.fileSystem) { 
       await this.fileSystem.writeFile(destPath, `fake-tarball-contents:${name}@${version}`);
     }
 

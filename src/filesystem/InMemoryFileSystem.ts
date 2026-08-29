@@ -1,9 +1,4 @@
-/* eslint-disable @typescript-eslint/require-await --
-   This fake implements the async FileSystem interface, but several
-   methods (exists, readFile, writeFile, readdir, stat) have no real I/O
-   to await — everything is synchronous Map access. Keeping them `async`
-   matches the interface's Promise-returning contract exactly, which is
-   what lets tests swap this in for NodeFileSystem without special-casing. */
+ 
 import * as path from 'node:path';
 
 import { FilesystemError } from '../errors/index.js';
@@ -22,25 +17,10 @@ interface DirEntry {
 
 type Entry = FileEntry | DirEntry;
 
-/**
- * In-memory implementation of {@link FileSystem}, for unit/integration
- * tests that need real filesystem *semantics* (atomicity, missing-parent
- * errors, etc.) without touching disk.
- *
- * Paths are normalized (via node:path.normalize) but otherwise treated as
- * opaque strings — this fake does not simulate a real directory tree with
- * separate inode-like objects, it's a flat map keyed by normalized path,
- * which is sufficient for everything yonghee's domain logic needs to
- * exercise (existence, atomic replace, directory listing).
- */
+ 
 export class InMemoryFileSystem implements FileSystem {
   private readonly entries = new Map<string, Entry>();
-
-  /**
-   * @param seedDirs Additional directories (and their ancestors) to
-   *   pre-create, e.g. `['/work']` for tests that want a ready-to-use
-   *   working directory without an extra `await mkdir(...)` per test.
-   */
+ 
   public constructor(seedDirs: readonly string[] = []) {
     // The root always "exists" as a directory.
     this.entries.set(path.normalize('/'), { type: 'dir', mtimeMs: Date.now() });

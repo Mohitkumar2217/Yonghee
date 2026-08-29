@@ -47,35 +47,7 @@ interface DependencyLists {
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
-}
-
-/**
- * Resolves a {@link PackageManifest} into a fully-populated
- * {@link DependencyGraph}. See ARCHITECTURE.md §5 for the full algorithm.
- *
- * Implemented in two passes:
- *
- *  1. BFS resolution (§5.2): starting from the manifest's direct
- *     dependencies, repeatedly pop a work item, fetch registry metadata
- *     (memoized per resolve() call), pick a version (§5.3 — dedup an
- *     existing compatible version if one exists, otherwise pick the
- *     highest version satisfying the range), and enqueue that version's
- *     own dependencies. Nodes/edges are built up in a lightweight
- *     intermediate form during this pass.
- *
- *  2. A final reachability pass computes each node's `devOnly` flag and
- *     produces the immutable {@link DependencyGraph}. This has to happen
- *     *after* the full graph is known, because a node might be reachable
- *     both through a root devDependency and through a root regular
- *     dependency — you can't tell mid-BFS which it'll turn out to be.
- *
- * Cycle safety (§5.5): `visitedForExpansion` ensures each node's own
- * dependency list is only ever expanded once. Re-encountering an edge to
- * an already-expanded node just adds another edge; it never re-enqueues
- * that node's dependencies, which is what actually prevents infinite
- * recursion on a circular dependency (not the DAG shape itself — cycles
- * are perfectly legal here).
- */
+} 
 export class Resolver {
   public constructor(
     private readonly registry: Registry,

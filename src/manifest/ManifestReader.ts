@@ -3,21 +3,8 @@ import { isValidRange, isValidVersion } from '../semver/index.js';
 import { isValidPackageName } from './packageName.js';
 import { DEPENDENCY_FIELD_NAMES } from './types.js';
 import type { DependencyFieldName, PackageManifest } from './types.js';
-
-/**
- * Parses and validates package.json content into a typed
- * {@link PackageManifest}. See ARCHITECTURE.md §13.
- *
- * This class does no file I/O itself — callers read the raw text via the
- * `FileSystem` abstraction and pass it in, keeping this module a pure
- * function of its input (easy to unit test, no fake filesystem required).
- */
-export class ManifestReader {
-  /**
-   * @param source A human-readable label for error messages (e.g. the
-   *   file path), not used for any logic — just makes ManifestError
-   *   messages actionable.
-   */
+ 
+export class ManifestReader { 
   public parse(json: string, source = 'package.json'): PackageManifest {
     let raw: unknown;
     try {
