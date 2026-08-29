@@ -29,16 +29,16 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "@types/node": "^20.19.43",
-    "@typescript-eslint/eslint-plugin": "^8.67.0",
-    "@typescript-eslint/parser": "^8.67.0",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.2",
+    "@types/node": "^20.14.0",
+    "@types/semver": "^7.8.0",
+    "@typescript-eslint/eslint-plugin": "^7.16.0",
+    "@typescript-eslint/parser": "^7.16.0",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
     "prettier": "^3.3.2",
-    "typescript": "^5.5.3",
-    "typescript-eslint": "^8.67.0"
+    "typescript": "^5.5.3"
   },
   "dependencies": {
-    "semver": "^7.6.2"
+    "semver": "^7.8.5"
   }
 }
