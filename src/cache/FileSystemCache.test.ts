@@ -134,7 +134,8 @@ test('sharding: the storage path includes a 2-character shard directory derived 
   const storedPath = await cache.put(integrity, data);
 
   // Path shape: <cacheDir>/store/sha512/<2 hex chars>/<126 hex chars>
-  const parts = storedPath.split('/').filter(Boolean);
+  // Split on either '/' or '\' to be cross-platform compatible
+  const parts = storedPath.split(/[/\\]/).filter(Boolean);
   const shaIndex = parts.indexOf('sha512');
   assert.ok(shaIndex >= 0);
   const shard = parts[shaIndex + 1];

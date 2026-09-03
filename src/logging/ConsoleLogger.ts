@@ -1,5 +1,5 @@
-import type { Logger, LogLevel, LogMeta } from './Logger.js';
-import { isLevelEnabled } from './Logger.js';
+import type { Logger, LogLevel, LogMeta } from './logger.js';
+import { isLevelEnabled } from './logger.js';
 
 type ConsoleSink = {
   debug: (...args: unknown[]) => void;
