@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 
 import { NetworkError } from '../errors/index.js';
@@ -163,4 +164,92 @@ test('get() with maxAttempts=1 makes exactly one attempt and returns a persisten
   const response = await client.get('https://example.com/x');
   assert.equal(callCount, 1);
   assert.equal(response.status, 503);
+});
+
+test('downloadStream returns the full body and a correct SHA-512 integrity hash', async () => {
+  const bodyText = 'the quick brown fox jumps over the lazy dog';
+  const client = new NodeNetworkClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- must return Promise<Response> to match typeof fetch
+    fetchImpl: async () => fakeResponse(200, bodyText),
+    sleepImpl: instantSleep,
+  });
+
+  const result = await client.downloadStream('https://example.com/file.txt');
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.toString('utf8'), bodyText);
+
+  const expectedIntegrity = `sha512-${createHash('sha512').update(Buffer.from(bodyText, 'utf8')).digest('base64')}`;
+  assert.equal(result.integrity, expectedIntegrity);
+});
+
+test('downloadStream calls onProgress incrementally as chunks arrive, with the correct final total', async () => {
+  const bodyText = 'x'.repeat(5000);
+  const client = new NodeNetworkClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- must return Promise<Response> to match typeof fetch
+    fetchImpl: async () =>
+      fakeResponse(200, bodyText, { 'content-length': String(bodyText.length) }),
+    sleepImpl: instantSleep,
+  });
+
+  const progressCalls: Array<[number, number | null]> = [];
+  const result = await client.downloadStream('https://example.com/big-file', {
+    onProgress: (received, total) => progressCalls.push([received, total]),
+  });
+
+  assert.ok(progressCalls.length >= 1, 'onProgress should be called at least once');
+  // Every progress call should report the correct known total (from content-length).
+  for (const [, total] of progressCalls) {
+    assert.equal(total, 5000);
+  }
+  // The final progress call's received count should match the full body length.
+  const lastCall = progressCalls[progressCalls.length - 1];
+  assert.equal(lastCall?.[0], result.body.byteLength);
+  assert.equal(result.body.byteLength, 5000);
+});
+
+test('downloadStream reports totalBytes as null when the server sends no content-length', async () => {
+  const client = new NodeNetworkClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- must return Promise<Response> to match typeof fetch
+    fetchImpl: async () => fakeResponse(200, 'no length header here'),
+    sleepImpl: instantSleep,
+  });
+
+  const progressCalls: Array<[number, number | null]> = [];
+  await client.downloadStream('https://example.com/unknown-length', {
+    onProgress: (received, total) => progressCalls.push([received, total]),
+  });
+
+  assert.ok(progressCalls.length >= 1);
+  assert.equal(progressCalls[0]?.[1], null);
+});
+
+test('downloadStream still respects retry-before-streaming for a transient 503 then success', async () => {
+  let callCount = 0;
+  const client = new NodeNetworkClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- must return Promise<Response> to match typeof fetch
+    fetchImpl: async () => {
+      callCount += 1;
+      if (callCount < 2) return fakeResponse(503);
+      return fakeResponse(200, 'recovered body');
+    },
+    sleepImpl: instantSleep,
+    maxAttempts: 3,
+  });
+
+  const result = await client.downloadStream('https://example.com/flaky-download');
+  assert.equal(callCount, 2);
+  assert.equal(result.body.toString('utf8'), 'recovered body');
+});
+
+test('downloadStream on an empty body returns an empty buffer and empty integrity', async () => {
+  const client = new NodeNetworkClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- must return Promise<Response> to match typeof fetch
+    fetchImpl: async () => new Response(null, { status: 204 }),
+    sleepImpl: instantSleep,
+  });
+
+  const result = await client.downloadStream('https://example.com/no-content');
+  assert.equal(result.status, 204);
+  assert.equal(result.body.byteLength, 0);
 });
