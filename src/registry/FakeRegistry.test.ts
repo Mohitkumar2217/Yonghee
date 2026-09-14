@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 
 import { PackageNotFoundError } from '../errors/index.js';
@@ -54,10 +55,20 @@ test('getTarballURL returns the dist.tarball URL for a version', async () => {
   assert.match(url, /c-2\.0\.0\.tgz$/);
 });
 
-test('downloadPackage returns the integrity hash from the version metadata', async () => {
+test('downloadPackage returns the REAL computed integrity of the written bytes, not the fixture placeholder', async () => {
+  // This is a deliberate fix (see FakeRegistry.ts's downloadPackage doc
+  // comment): the fixture's declared dist.integrity is an arbitrary
+  // placeholder string with no relation to the actual fake tarball
+  // bytes FakeRegistry writes, so returning it verbatim would make
+  // every downstream integrity check either silently wrong or
+  // spuriously throw. The real hash is what must come back.
   const registry = new FakeRegistry(buildConflictScenarioFixtures());
   const result = await registry.downloadPackage('c', '2.0.0', '/tmp/whatever.tgz');
-  assert.equal(result.integrity, 'sha512-fake-c-2.0.0');
+
+  const expectedContent = Buffer.from('fake-tarball-contents:c@2.0.0', 'utf8');
+  const expectedIntegrity = `sha512-${createHash('sha512').update(expectedContent).digest('base64')}`;
+  assert.equal(result.integrity, expectedIntegrity);
+  assert.notEqual(result.integrity, 'sha512-fake-c-2.0.0'); // NOT the arbitrary fixture placeholder
 });
 
 test('downloadPackage writes placeholder content via an injected FileSystem when provided', async () => {
@@ -74,7 +85,23 @@ test('downloadPackage writes placeholder content via an injected FileSystem when
 test('downloadPackage does not throw when no FileSystem was injected', async () => {
   const registry = new FakeRegistry(buildConflictScenarioFixtures());
   const result = await registry.downloadPackage('c', '2.0.0', '/tmp/c-2.0.0.tgz');
-  assert.equal(result.integrity, 'sha512-fake-c-2.0.0');
+  assert.ok(result.integrity.startsWith('sha512-'));
+});
+
+test('setTarballContent overrides the bytes written and the returned integrity matches them', async () => {
+  const fs = new InMemoryFileSystem(['/tmp']);
+  const registry = new FakeRegistry(buildConflictScenarioFixtures(), { fileSystem: fs });
+  const realBytes = Buffer.from('a real gzipped tarball would go here', 'utf8');
+  registry.setTarballContent('c', '2.0.0', realBytes);
+
+  const result = await registry.downloadPackage('c', '2.0.0', '/tmp/c-2.0.0.tgz');
+
+  const expectedIntegrity = `sha512-${createHash('sha512').update(realBytes).digest('base64')}`;
+  assert.equal(result.integrity, expectedIntegrity);
+  assert.equal(
+    (await fs.readFile('/tmp/c-2.0.0.tgz')).toString('utf8'),
+    realBytes.toString('utf8'),
+  );
 });
 
 test('metadataRequestLog records every getPackageMetadata call in order', async () => {

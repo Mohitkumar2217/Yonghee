@@ -1,21 +1,32 @@
-import { createHash } from 'node:crypto';
-
 import { IntegrityError, NetworkError, PackageNotFoundError } from '../errors/index.js';
 import type { FileSystem } from '../filesystem/index.js';
 import type { NetworkClient } from '../network/index.js';
 import { mapNpmResponseToPackageMetadata, packageMetadataUrl } from './npmResponseMapper.js';
 import type { Registry } from './Registry.js';
 import type { PackageMetadata, VersionMetadata } from './types.js';
- 
-function computeSha512Integrity(data: Buffer): string {
-  return `sha512-${createHash('sha512').update(data).digest('base64')}`;
-}
 
 export interface NpmRegistryOptions {
   /** Base registry URL, e.g. "https://registry.npmjs.org". No trailing slash required. */
   registryUrl: string;
 }
- 
+
+/**
+ * Real {@link Registry} implementation, talking to the actual npm
+ * registry HTTP API via an injected {@link NetworkClient}. See
+ * ARCHITECTURE.md §2.
+ *
+ * Depends on both `NetworkClient` (to fetch bytes) and `FileSystem` (to
+ * write downloaded tarballs to disk) — Registry implementations are
+ * allowed to depend on FileSystem even though NetworkClient itself isn't
+ * (see the doc comment on `Registry.downloadPackage`): a registry could
+ * just as easily be reading from a local mirror on disk instead of
+ * making an HTTP request at all.
+ *
+ * `downloadPackage` uses `NetworkClient.downloadStream` (§9's streamed
+ * download + incremental hashing), so the SHA-512 integrity check is
+ * computed as bytes arrive over the network rather than as a separate
+ * pass over an already-buffered response.
+ */
 export class NpmRegistry implements Registry {
   private readonly registryUrl: string;
 
@@ -70,27 +81,33 @@ export class NpmRegistry implements Registry {
     name: string,
     version: string,
     destPath: string,
+    onProgress?: (receivedBytes: number, totalBytes: number | null) => void,
   ): Promise<{ integrity: string }> {
     const versionMetadata = await this.getPackageVersion(name, version);
     const tarballUrl = versionMetadata.dist.tarball;
 
-    const response = await this.networkClient.get(tarballUrl);
-    if (response.status < 200 || response.status >= 300) {
-      throw new NetworkError(tarballUrl, `unexpected HTTP status ${response.status}`, 1);
+    const result = await this.networkClient.downloadStream(
+      tarballUrl,
+      onProgress ? { onProgress } : {},
+    );
+    if (result.status < 200 || result.status >= 300) {
+      throw new NetworkError(tarballUrl, `unexpected HTTP status ${result.status}`, 1);
     }
 
-    const computedIntegrity = computeSha512Integrity(response.body);
- 
-    if (versionMetadata.dist.integrity && computedIntegrity !== versionMetadata.dist.integrity) {
+    // Only compare against the registry's advertised integrity if it
+    // actually published one (very old packages may only have a
+    // legacy shasum) — see the `dist.integrity` fallback logic in
+    // npmResponseMapper.ts.
+    if (versionMetadata.dist.integrity && result.integrity !== versionMetadata.dist.integrity) {
       throw new IntegrityError(
         `${name}@${version}`,
         versionMetadata.dist.integrity,
-        computedIntegrity,
+        result.integrity,
       );
     }
 
-    await this.fileSystem.writeFile(destPath, response.body);
+    await this.fileSystem.writeFile(destPath, result.body);
 
-    return { integrity: versionMetadata.dist.integrity || computedIntegrity };
+    return { integrity: versionMetadata.dist.integrity || result.integrity };
   }
 }

@@ -1,26 +1,20 @@
+/* eslint-disable no-console -- this is the one module allowed to touch console.* directly */
 import type { Logger, LogLevel, LogMeta } from './logger.js';
 import { isLevelEnabled } from './logger.js';
 
-type ConsoleSink = {
-  debug: (...args: unknown[]) => void;
-  info: (...args: unknown[]) => void;
-  warn: (...args: unknown[]) => void;
-  error: (...args: unknown[]) => void;
-};
-
 interface ConsoleLoggerOptions { 
   level?: LogLevel; 
-  sink?: ConsoleSink;
+  sink?: Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
 }
  
 export class ConsoleLogger implements Logger {
   private readonly level: LogLevel;
-  private readonly sink: ConsoleSink;
+  private readonly sink: Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
   private readonly baseMeta: LogMeta;
 
   public constructor(options: ConsoleLoggerOptions = {}) {
-    this.level = options.level ?? 'info'; 
-    this.sink = options.sink ?? (globalThis as typeof globalThis & { console: ConsoleSink }).console;
+    this.level = options.level ?? 'info';
+    this.sink = options.sink ?? console;
     this.baseMeta = {};
   }
 
@@ -29,14 +23,14 @@ export class ConsoleLogger implements Logger {
     return { ...base, ...meta };
   }
 
-  private emit(level: LogLevel, consoleFn: keyof ConsoleSink, message: string, meta?: LogMeta): void {
+  private emit(level: LogLevel, consoleFn: keyof Console, message: string, meta?: LogMeta): void {
     if (!isLevelEnabled(this.level, level)) return;
 
     const combinedMeta = ConsoleLogger.withBase(this.baseMeta, meta);
     const prefix = `[${level}]`;
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
-    this.sink[consoleFn](
+    (this.sink[consoleFn as keyof typeof this.sink] as (...args: unknown[]) => void)(
       prefix,
       message,
       ...(combinedMeta ? [combinedMeta] : []),
