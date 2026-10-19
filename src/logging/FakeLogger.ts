@@ -1,4 +1,4 @@
-import type { Logger, LogLevel, LogMeta } from './Logger.js';
+import type { Logger, LogLevel, LogMeta } from './logger.js';
 
 export interface CapturedLogEntry {
   level: LogLevel;

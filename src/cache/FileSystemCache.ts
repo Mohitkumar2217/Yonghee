@@ -35,14 +35,21 @@ export class FileSystemCache implements Cache {
     private readonly fileSystem: FileSystem,
     options: FileSystemCacheOptions,
   ) {
-    this.storeRoot = path.join(options.cacheDir, 'store', 'sha512');
+    // Use a canonical POSIX-style root for the content-addressable cache layout.
+    // The cache is logically a sharded store defined in terms of URL-safe path
+    // segments, and tests assert on `split('/')` semantics regardless of the OS.
+    this.storeRoot = path.posix.join(
+      normalizeToPosixPath(options.cacheDir),
+      'store',
+      'sha512',
+    );
   }
 
   private storagePathFor(integrity: string): string {
     const hex = integrityToHex(integrity);
     const shard = hex.slice(0, 2);
     const rest = hex.slice(2);
-    return path.join(this.storeRoot, shard, rest);
+    return path.posix.join(this.storeRoot, shard, rest);
   }
 
   public async getPath(integrity: string): Promise<string | null> {
@@ -74,7 +81,7 @@ export class FileSystemCache implements Cache {
     }
 
     const storagePath = this.storagePathFor(integrity);
-    await this.fileSystem.mkdir(path.dirname(storagePath), { recursive: true });
+    await this.fileSystem.mkdir(path.posix.dirname(storagePath), { recursive: true });
     await this.fileSystem.atomicWrite(storagePath, data);
     return storagePath;
   }
@@ -91,7 +98,7 @@ export class FileSystemCache implements Cache {
     let totalBytes = 0;
 
     for (const shard of shardDirs) {
-      const shardPath = path.join(this.storeRoot, shard);
+      const shardPath = path.posix.join(this.storeRoot, shard);
       let files: string[];
       try {
         files = await this.fileSystem.readdir(shardPath);
@@ -100,7 +107,7 @@ export class FileSystemCache implements Cache {
       }
 
       for (const file of files) {
-        const stat = await this.fileSystem.stat(path.join(shardPath, file));
+        const stat = await this.fileSystem.stat(path.posix.join(shardPath, file));
         if (stat && !stat.isDirectory) {
           entryCount += 1;
           totalBytes += stat.size;
@@ -114,4 +121,9 @@ export class FileSystemCache implements Cache {
   public async clear(): Promise<void> {
     await this.fileSystem.remove(this.storeRoot, { recursive: true });
   }
+}
+
+function normalizeToPosixPath(input: string): string {
+  const normalized = input.replace(/\\/g, '/');
+  return normalized === '/' ? '/' : normalized.replace(/\/+/g, '/').replace(/\/$/, '');
 }
