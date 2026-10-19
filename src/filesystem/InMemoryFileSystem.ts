@@ -1,4 +1,9 @@
- 
+/* eslint-disable @typescript-eslint/require-await --
+   This fake implements the async FileSystem interface, but several
+   methods (exists, readFile, writeFile, readdir, stat) have no real I/O
+   to await — everything is synchronous Map access. Keeping them `async`
+   matches the interface's Promise-returning contract exactly, which is
+   what lets tests swap this in for NodeFileSystem without special-casing. */
 import * as path from 'node:path';
 
 import { FilesystemError } from '../errors/index.js';
@@ -17,10 +22,25 @@ interface DirEntry {
 
 type Entry = FileEntry | DirEntry;
 
- 
+/**
+ * In-memory implementation of {@link FileSystem}, for unit/integration
+ * tests that need real filesystem *semantics* (atomicity, missing-parent
+ * errors, etc.) without touching disk.
+ *
+ * Paths are normalized (via node:path.normalize) but otherwise treated as
+ * opaque strings — this fake does not simulate a real directory tree with
+ * separate inode-like objects, it's a flat map keyed by normalized path,
+ * which is sufficient for everything yonghee's domain logic needs to
+ * exercise (existence, atomic replace, directory listing).
+ */
 export class InMemoryFileSystem implements FileSystem {
   private readonly entries = new Map<string, Entry>();
- 
+
+  /**
+   * @param seedDirs Additional directories (and their ancestors) to
+   *   pre-create, e.g. `['/work']` for tests that want a ready-to-use
+   *   working directory without an extra `await mkdir(...)` per test.
+   */
   public constructor(seedDirs: readonly string[] = []) {
     // The root always "exists" as a directory.
     this.entries.set(path.normalize('/'), { type: 'dir', mtimeMs: Date.now() });
@@ -41,14 +61,10 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async exists(target: string): Promise<boolean> {
-    await Promise.resolve();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     return this.entries.has(this.norm(target));
   }
 
   public async readFile(target: string): Promise<Buffer> {
-    await Promise.resolve();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const entry = this.entries.get(this.norm(target));
     if (!entry || entry.type !== 'file') {
       throw new FilesystemError('readFile', target, 'ENOENT: no such file');
@@ -57,8 +73,6 @@ export class InMemoryFileSystem implements FileSystem {
   }
 
   public async writeFile(target: string, data: Buffer | string): Promise<void> {
-    await Promise.resolve();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const key = this.norm(target);
     this.assertParentIsDir(key, 'writeFile');
     this.entries.set(key, {
@@ -149,13 +163,16 @@ export class InMemoryFileSystem implements FileSystem {
     }
   }
 
-  public async atomicWrite(target: string, data: Buffer | string): Promise<void> { 
+  public async atomicWrite(target: string, data: Buffer | string): Promise<void> {
+    // In-memory Map.set is already atomic from the perspective of any
+    // caller of this fake (no concurrent readers can observe a torn
+    // write), so this can just delegate to writeFile — the real,
+    // disk-backed NodeFileSystem is where the temp-file+rename dance
+    // actually matters.
     await this.writeFile(target, data);
   }
 
   public async readdir(target: string): Promise<string[]> {
-    await Promise.resolve();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const key = this.norm(target);
     const entry = this.entries.get(key);
     if (!entry || entry.type !== 'dir') {
@@ -167,8 +184,6 @@ export class InMemoryFileSystem implements FileSystem {
   public async stat(
     target: string,
   ): Promise<{ size: number; mtimeMs: number; isDirectory: boolean } | null> {
-    await Promise.resolve();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- console methods are dynamically selected by key
     const entry = this.entries.get(this.norm(target));
     if (!entry) return null;
     return {
@@ -177,7 +192,8 @@ export class InMemoryFileSystem implements FileSystem {
       isDirectory: entry.type === 'dir',
     };
   }
- 
+
+  /** Direct (non-recursive) children of a directory key. */
   private childrenOf(dirKey: string): string[] {
     const children: string[] = [];
     for (const key of this.entries.keys()) {

@@ -185,7 +185,17 @@ test('a non-hoisted version requested by two different non-root parents gets TWO
   );
 });
 
-test('nesting cascades correctly to a third level when a non-hoisted parent itself has a non-hoisted child', () => { 
+test('nesting cascades correctly to a third level when a non-hoisted parent itself has a non-hoisted child', () => {
+  // root -> mid (hoisted) -> inner-loser (nested under mid, loses to inner-winner at root depth)
+  //       -> inner-loser -> deepest-loser (nested under mid/inner, loses to deepest-winner at root depth)
+  // "deepest-loser" is only reachable through the already-nested
+  // inner-loser, so its own nested path must cascade a level deeper —
+  // this only happens because a genuine competing version
+  // (deepest-winner, requested directly by root) forces deepest-loser
+  // to lose its own hoisting decision. Without that real conflict,
+  // correct npm-style hoisting would legitimately lift deepest-loser
+  // straight to the top level instead (nothing else claims that name),
+  // which would make a "must nest" expectation wrong, not the algorithm.
   const graph = new DependencyGraph();
   const mid = graph.addNode(makeNode('mid', '1.0.0'));
   const innerWinner = graph.addNode(makeNode('inner', '2.0.0'));

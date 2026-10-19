@@ -1,11 +1,16 @@
-import type { Logger, LogLevel, LogMeta } from './logger.js';
+import type { Logger, LogLevel, LogMeta } from './Logger.js';
 
 export interface CapturedLogEntry {
   level: LogLevel;
   message: string;
   meta?: LogMeta;
 }
- 
+
+/**
+ * A Logger that records every call instead of printing anything.
+ * Used in unit/integration tests to assert on what was logged
+ * without capturing stdout.
+ */
 export class FakeLogger implements Logger {
   public readonly entries: CapturedLogEntry[] = [];
   private readonly baseMeta: LogMeta;

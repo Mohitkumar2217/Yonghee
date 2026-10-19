@@ -1,12 +1,29 @@
 import { NetworkError } from '../errors/index.js';
 import type { PackageMetadata, VersionMetadata } from './types.js';
- 
+
+/**
+ * Builds the metadata endpoint URL for a package name, matching real
+ * npm client behavior: scoped package names (`@scope/name`) need their
+ * `/` percent-encoded, but the leading `@` is left as-is.
+ */
 export function packageMetadataUrl(registryBaseUrl: string, name: string): string {
   const base = registryBaseUrl.replace(/\/$/, '');
   const encodedName = name.startsWith('@') ? name.replace('/', '%2F') : name;
   return `${base}/${encodedName}`;
 }
- 
+
+/**
+ * Parses and validates a raw npm registry JSON response into our
+ * internal {@link PackageMetadata} shape. See ARCHITECTURE.md §10
+ * ("registry response validation") — this is the boundary where an
+ * untrusted external response either becomes a well-typed object or a
+ * clear error, so `undefined` never silently propagates into the resolver.
+ *
+ * Malformed individual *version* entries (missing a tarball URL, the
+ * one field we can't do anything without) are skipped rather than
+ * failing the whole fetch — a single bad published version shouldn't
+ * make the entire package unresolvable.
+ */
 export function mapNpmResponseToPackageMetadata(
   raw: unknown,
   requestedName: string,

@@ -4,7 +4,13 @@ import * as path from 'node:path';
 
 import { FilesystemError } from '../errors/index.js';
 import type { FileSystem } from './FileSystem.js';
- 
+
+/**
+ * Real, disk-backed implementation of {@link FileSystem}, wrapping
+ * `node:fs/promises`. This is the only file in the codebase (besides its
+ * own tests) that should ever import `node:fs` — see FileSystem.ts's doc
+ * comment and the ESLint layering rule.
+ */
 export class NodeFileSystem implements FileSystem {
   public async exists(target: string): Promise<boolean> {
     try {
@@ -70,7 +76,9 @@ export class NodeFileSystem implements FileSystem {
       `.${path.basename(target)}.tmp-${randomBytes(6).toString('hex')}`,
     );
 
-    try { 
+    try {
+      // Write + fsync the temp file before renaming, so the data is durably
+      // on disk before the rename makes it visible at the real path.
       const handle = await fs.open(tempPath, 'w');
       try {
         await handle.writeFile(data);

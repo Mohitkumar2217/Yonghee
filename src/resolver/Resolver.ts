@@ -47,7 +47,35 @@ interface DependencyLists {
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
-} 
+}
+
+/**
+ * Resolves a {@link PackageManifest} into a fully-populated
+ * {@link DependencyGraph}. See ARCHITECTURE.md §5 for the full algorithm.
+ *
+ * Implemented in two passes:
+ *
+ *  1. BFS resolution (§5.2): starting from the manifest's direct
+ *     dependencies, repeatedly pop a work item, fetch registry metadata
+ *     (memoized per resolve() call), pick a version (§5.3 — dedup an
+ *     existing compatible version if one exists, otherwise pick the
+ *     highest version satisfying the range), and enqueue that version's
+ *     own dependencies. Nodes/edges are built up in a lightweight
+ *     intermediate form during this pass.
+ *
+ *  2. A final reachability pass computes each node's `devOnly` flag and
+ *     produces the immutable {@link DependencyGraph}. This has to happen
+ *     *after* the full graph is known, because a node might be reachable
+ *     both through a root devDependency and through a root regular
+ *     dependency — you can't tell mid-BFS which it'll turn out to be.
+ *
+ * Cycle safety (§5.5): `visitedForExpansion` ensures each node's own
+ * dependency list is only ever expanded once. Re-encountering an edge to
+ * an already-expanded node just adds another edge; it never re-enqueues
+ * that node's dependencies, which is what actually prevents infinite
+ * recursion on a circular dependency (not the DAG shape itself — cycles
+ * are perfectly legal here).
+ */
 export class Resolver {
   public constructor(
     private readonly registry: Registry,
@@ -155,7 +183,13 @@ export class Resolver {
       this.enqueueDependenciesOf(key, versionMetadata, ctx.queue);
     }
   }
- 
+
+  /**
+   * Picks a version for `item`, applying dedup and conflict rules
+   * (§5.3/§5.4). Returns `undefined` (having already logged a warning)
+   * for a best-effort (optional/peer) dependency that can't be
+   * satisfied — never throws for those.
+   */
   private selectVersion(
     item: WorkItem,
     availableVersions: readonly string[],
@@ -228,7 +262,16 @@ export class Resolver {
     // only the ROOT manifest's own devDependencies matter, matching
     // real npm behavior. See seedRootWorkItems.
   }
- 
+
+  /**
+   * Computes `devOnly` for every node and builds the final graph.
+   * A node is devOnly only if EVERY path from root to it passes through
+   * a root-level 'dev' edge. Since transitive devDependencies are never
+   * expanded (enqueueDependenciesOf never emits 'dev'-typed edges),
+   * 'dev' edges only ever originate at "root" — which keeps this
+   * reachability computation a simple one: walk every non-dev edge
+   * reachable from root, and anything not reached that way is devOnly.
+   */
   private finalize(rawNodes: Map<string, RawNodeData>, rawEdges: RawEdge[]): DependencyGraph {
     const edgesByParent = new Map<string, RawEdge[]>();
     for (const edge of rawEdges) {

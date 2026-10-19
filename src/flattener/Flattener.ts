@@ -13,7 +13,50 @@ function firstOrThrow<T>(items: readonly T[], context: string): T {
   }
   return first;
 }
- 
+
+/**
+ * Turns a resolved {@link DependencyGraph} into an npm-style
+ * hoisted/nested physical layout — see ARCHITECTURE.md §6.1/§14/§16.
+ *
+ * This is deliberately a SEPARATE step from graph construction (single
+ * responsibility): the resolver only decides *which versions* satisfy
+ * the dependency graph, never *where they physically live*. That means
+ * the same graph could later be flattened differently (e.g. a
+ * pnpm-style content-addressable + symlink strategy) without
+ * re-resolving anything — a `PnpmStyleFlattener` implementing the same
+ * shape would be a drop-in swap.
+ *
+ * ## Algorithm
+ *
+ * 1. **Hoisting decision** (one winner per package *name*): for any
+ *    name with multiple resolved versions, the version requested by
+ *    the SHALLOWEST parent (closest to root) wins the single top-level
+ *    `node_modules/<name>` slot. This matches the architecture doc's
+ *    own A/B/C example — C@2.x hoists because its requester (A) is a
+ *    direct root dependency, while C@1.x's requester (B) is one level
+ *    deeper. Ties break on (a) most distinct requesters, then (b)
+ *    highest semver version.
+ *
+ * 2. **Placement** (fixed-point worklist): every non-hoisted version is
+ *    nested under `<parent's own resolved path>/node_modules/<name>`
+ *    for EACH of its requesting parents. If a parent itself has more
+ *    than one physical location (because IT was also non-hoisted with
+ *    multiple requesters), the child is replicated under every one of
+ *    them — this is what correctly cascades nesting to arbitrary depth,
+ *    not just one level. A node's placement can only be computed once
+ *    all of its parents' placements are known, so this runs as a
+ *    worklist that retries anything still blocked, iterating until
+ *    everything resolves.
+ *
+ * This is a deliberate simplification relative to real npm's full
+ * hoisting algorithm, which tries to place a non-hoisted version at the
+ * *lowest common ancestor* of all its requesters to minimize
+ * duplication. Placing a fresh copy under each individual requester
+ * instead is simpler and still fully correct (Node's module resolution
+ * finds the right version either way) — it just uses somewhat more
+ * disk space in multi-requester conflict cases. Flagged here as a
+ * conscious trade-off, not an oversight (see ARCHITECTURE.md §27).
+ */
 export class Flattener {
   public flatten(graph: DependencyGraph): LayoutPlan {
     const depths = this.computeDepthsFromRoot(graph);
@@ -135,7 +178,15 @@ export class Flattener {
     const incoming = graph.getIncomingEdges(nodeKey(node.name, node.version));
     return new Set(incoming.map((edge) => edge.parent)).size;
   }
- 
+
+  /**
+   * Fixed-point worklist: computes every node's physical location(s).
+   * Hoisted nodes are known immediately (one location, top level).
+   * Non-hoisted nodes need every requesting parent's location(s) known
+   * first, so this repeatedly sweeps the remaining ("pending") nodes,
+   * placing whichever ones have become resolvable, until nothing is
+   * left or a safety iteration cap is hit.
+   */
   private computeLocations(
     graph: DependencyGraph,
     hoistedKeys: Set<string>,
@@ -151,7 +202,12 @@ export class Flattener {
         pending.add(key);
       }
     }
- 
+
+    // Safety cap: in a well-formed graph this loop finishes in at most
+    // (longest nesting chain) iterations, far fewer than nodeCount. The
+    // cap only matters for a pathological cyclic conflict (two
+    // non-hoisted nodes whose placements depend on each other) — see
+    // the fallback below.
     const maxIterations = graph.nodeCount + 2;
     for (let iteration = 0; iteration < maxIterations && pending.size > 0; iteration += 1) {
       for (const key of [...pending]) {
@@ -188,7 +244,11 @@ export class Flattener {
         locations.set(key, nodeLocations);
         pending.delete(key);
       }
-    } 
+    }
+
+    // Best-effort fallback for the pathological case above — never hang,
+    // never crash; just place anything still unresolved at a top-level
+    // path derived from its own name, which is a reasonable fallback.
     for (const key of pending) {
       const node = graph.getNode(key);
       if (node) locations.set(key, [`${NODE_MODULES}/${node.name}`]);

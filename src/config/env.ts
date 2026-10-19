@@ -2,7 +2,13 @@ import { ConfigError } from '../errors/index.js';
 import type { ConfigValues } from './types.js';
 
 const PREFIX = 'YONGHEE_';
- 
+
+/**
+ * Reads `YONGHEE_*` environment variables and converts them into a typed
+ * {@link ConfigValues} partial. Kept separate from ConfigResolver so the
+ * resolver itself never touches `process.env` directly — this is the one
+ * function that does, making it easy to test with a fake env object.
+ */
 export function parseEnvConfig(env: NodeJS.ProcessEnv): ConfigValues {
   const result: ConfigValues = {};
 

@@ -9,13 +9,26 @@ import type {
   NetworkResponse,
   RequestOptions,
 } from './NetworkClient.js';
- 
+
+/** HTTP statuses worth retrying — the server is likely transiently unavailable. */
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 
-export interface NodeNetworkClientOptions { 
-  fetchImpl?: typeof fetch; 
-  sleepImpl?: (ms: number) => Promise<void>; 
-  maxAttempts?: number; 
+export interface NodeNetworkClientOptions {
+  /**
+   * Injectable fetch implementation. Defaults to the global `fetch`.
+   * Tests inject a fake here to simulate specific responses/failures
+   * without making a real network call.
+   */
+  fetchImpl?: typeof fetch;
+  /**
+   * Injectable delay implementation for the backoff between retries.
+   * Defaults to a real `setTimeout`-based sleep. Tests inject a no-op
+   * (or near-instant) version so retry tests don't actually wait.
+   */
+  sleepImpl?: (ms: number) => Promise<void>;
+  /** Maximum number of attempts (including the first) before giving up. Default 3. */
+  maxAttempts?: number;
+  /** Base delay for exponential backoff, in milliseconds. Default 200. */
   baseDelayMs?: number;
 }
 
@@ -44,7 +57,12 @@ function headersToRecord(headers: Headers): Record<string, string> {
     record[key] = value;
   });
   return record;
-} 
+}
+
+/**
+ * Real, network-backed {@link NetworkClient} built on the platform
+ * `fetch`. See ARCHITECTURE.md §9.
+ */
 export class NodeNetworkClient implements NetworkClient {
   private readonly fetchImpl: typeof fetch;
   private readonly sleepImpl: (ms: number) => Promise<void>;
@@ -85,7 +103,13 @@ export class NodeNetworkClient implements NetworkClient {
     const chunks: Buffer[] = [];
     let receivedBytes = 0;
 
-    try { 
+    try {
+      // Consuming the WHATWG ReadableStream chunk-by-chunk (rather than
+      // response.arrayBuffer(), which buffers the entire body internally
+      // before returning anything) is what makes progress callbacks and
+      // incremental hashing possible — the hash is updated as each chunk
+      // arrives over the network, not by re-hashing the assembled buffer
+      // in a separate pass afterward.
       for await (const chunk of Readable.fromWeb(response.body)) {
         const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
         hash.update(buf);
@@ -93,7 +117,10 @@ export class NodeNetworkClient implements NetworkClient {
         receivedBytes += buf.byteLength;
         options.onProgress?.(receivedBytes, totalBytes);
       }
-    } catch (error) { 
+    } catch (error) {
+      // A drop mid-stream is NOT retried here (see the interface doc
+      // comment) — it surfaces immediately so the caller's atomic
+      // temp-file pattern can discard the partial download.
       throw new NetworkError(url, describeCause(error), 1);
     }
 
@@ -104,7 +131,15 @@ export class NodeNetworkClient implements NetworkClient {
       integrity: `sha512-${hash.digest('base64')}`,
     };
   }
- 
+
+  /**
+   * Shared connection + retry logic for both `get()` and
+   * `downloadStream()`: attempts the request up to `maxAttempts` times,
+   * retrying transient failures (timeouts, connection errors, and
+   * 502/503/504 responses) with exponential backoff. Returns the raw
+   * `Response` — callers decide how to consume the body (buffered vs
+   * streamed).
+   */
   private async fetchWithRetry(url: string, options: RequestOptions): Promise<Response> {
     let lastFailureReason = 'unknown error';
 

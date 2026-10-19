@@ -1,12 +1,21 @@
 /* eslint-disable no-console -- this is the one module allowed to touch console.* directly */
-import type { Logger, LogLevel, LogMeta } from './logger.js';
-import { isLevelEnabled } from './logger.js';
+import type { Logger, LogLevel, LogMeta } from './Logger.js';
+import { isLevelEnabled } from './Logger.js';
 
-interface ConsoleLoggerOptions { 
-  level?: LogLevel; 
+interface ConsoleLoggerOptions {
+  /** Minimum level to emit. Defaults to "info". `--verbose` should pass "debug", `--quiet` should pass "error". */
+  level?: LogLevel;
+  /** Injectable for tests; defaults to the real console. */
   sink?: Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
 }
- 
+
+/**
+ * Default Logger implementation: writes human-readable lines to the console.
+ *
+ * warn/error go to stderr-equivalents (console.warn/console.error), so
+ * piping stdout (e.g. `yonghee list | grep foo`) doesn't get polluted
+ * with diagnostic noise.
+ */
 export class ConsoleLogger implements Logger {
   private readonly level: LogLevel;
   private readonly sink: Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;

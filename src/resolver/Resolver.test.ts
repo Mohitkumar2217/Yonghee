@@ -15,14 +15,20 @@ import {
 } from '../registry/fixtures.js';
 import { Resolver } from './Resolver.js';
 
-test('golden scenario: A depends on B^2.0.0 + C^2.0.0, B depends on C^1.0.0', async () => { 
+test('golden scenario: A depends on B^2.0.0 + C^2.0.0, B depends on C^1.0.0', async () => {
+  // This is the exact conflict scenario from ARCHITECTURE.md §5.4 / §5.6.
+  // C's incompatible ranges (^1.0.0 from B vs ^2.0.0 from A) cannot hoist
+  // to a single shared version, so the resolver must produce TWO
+  // distinct c nodes.
   const registry = new FakeRegistry(buildConflictScenarioFixtures());
   const logger = new FakeLogger();
   const resolver = new Resolver(registry, logger);
 
   const manifest = makeManifest({ dependencies: { a: '^1.0.0' } });
   const graph = await resolver.resolve(manifest);
- 
+
+  // a@1.0.0, b@2.0.0, c@2.3.0 (satisfies ^2.0.0, highest of 1.0.0/1.5.0/2.0.0/2.3.0),
+  // c@1.5.0 (satisfies ^1.0.0, highest of 1.0.0/1.5.0) => 4 nodes total.
   assert.equal(graph.nodeCount, 4);
 
   const aKey = nodeKey('a', '1.0.0');
