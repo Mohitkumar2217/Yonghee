@@ -64,10 +64,10 @@ test('non-Error throwables are still formatted', () => {
 
 test('a long list of available versions is summarized, not dumped', () => {
   const versions = Array.from({ length: 300 }, (_, i) => `1.${i}.0`);
-  const message = new VersionResolutionError('big', '^9', versions).message;
+  const message = new VersionResolutionError('big', '^9', versions.reverse()).message;
   assert.ok(message.length < 300, `message should be short, was ${message.length} chars`);
   assert.match(
     message,
-    /300 versions exist; newest: 1\.295\.0, 1\.296\.0, 1\.297\.0, 1\.298\.0, 1\.299\.0/,
+    /300 versions exist; newest: 1\.299\.0, 1\.298\.0, 1\.297\.0, 1\.296\.0, 1\.295\.0/,
   );
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as path from 'node:path';
 import { test } from 'node:test';
 
 import { FileSystemCache } from '../cache/index.js';
@@ -79,7 +80,10 @@ test('an unknown command exits non-zero without running anything', async () => {
 test('init creates package.json and reports it', async () => {
   const rig = makeRig();
   assert.equal(await rig.exec(['init', '--name', 'cli-app']), 0);
-  assert.match(rig.stdout.join('\n'), /Created \/project\/package\.json \(name: cli-app\)/);
+  assert.equal(
+    rig.stdout[0],
+    `Created ${path.join('/project', 'package.json')} (name: cli-app)`,
+  );
   const written = JSON.parse((await rig.fs.readFile('/project/package.json')).toString('utf8')) as {
     name: string;
   };
@@ -113,7 +117,8 @@ test('the "i" alias and -D flag work', async () => {
 test('install with no package.json prints an error and a hint, exit 1', async () => {
   const rig = makeRig();
   assert.equal(await rig.exec(['install']), 1);
-  assert.match(rig.stderr[0] ?? '', /^error: package\.json: not found in \/project/);
+  assert.match(rig.stderr[0] ?? '', /^error: Invalid package\.json: not found in /);
+  assert.match(rig.stderr[0] ?? '', /run "yonghee init" first/);
   assert.match(rig.stderr[1] ?? '', /^hint: /);
   assert.equal(rig.stdout.length, 0);
 });
@@ -175,7 +180,7 @@ test('config layering: flags beat env, env beats defaults', async () => {
 test('--cache-dir is resolved to an absolute path', async () => {
   const rig = makeRig();
   await rig.exec(['--cache-dir', 'relative-cache', 'init']);
-  assert.equal(rig.contexts[0]?.cacheDir, '/project/relative-cache');
+  assert.equal(rig.contexts[0]?.cacheDir, path.resolve('/project', 'relative-cache'));
 });
 
 test('"~" in the cache dir expands to the home directory', async () => {

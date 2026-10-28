@@ -1,3 +1,5 @@
+import { rcompare } from 'semver';
+
 import { MyPmError } from './MyPmError.js';
 
 /**
@@ -23,9 +25,16 @@ export class VersionResolutionError extends MyPmError {
   public readonly code = 'VERSION_RESOLUTION_FAILED';
 
   public constructor(packageName: string, range: string, availableVersions: readonly string[]) {
+    const availableVersionsDescription =
+      availableVersions.length > 5
+        ? `${availableVersions.length} versions exist; newest: ${[...availableVersions]
+            .sort(rcompare)
+            .slice(0, 5)
+            .join(', ')}`
+        : availableVersions.join(', ') || '(none)';
     super(
       `No version of "${packageName}" satisfies range "${range}". ` +
-        `Available versions: ${availableVersions.join(', ') || '(none)'}`,
+        `Available versions: ${availableVersionsDescription}`,
       { packageName, range, availableVersions },
     );
   }
