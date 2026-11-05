@@ -1,5 +1,6 @@
 import type { InstallSummary, PackageManager } from '../core/index.js';
 import type { CliOutput, Command } from './Command.js';
+import { renderFailures } from './render.js';
 
 export class InitCommand implements Command {
   public constructor(
@@ -32,20 +33,12 @@ export class InstallCommand implements Command {
       this.output.out(`+ ${pkg.name}@${pkg.range}${pkg.dev ? ' (dev)' : ''}`);
     }
 
-    if (summary.failed.length > 0) {
-      for (const failure of summary.failed) {
-        const reason =
-          failure.error instanceof Error ? failure.error.message : String(failure.error);
-        this.output.err(`failed: ${failure.nodeKey} -> ${failure.targetPath}: ${reason}`);
-      }
-      this.output.err(
-        `${summary.failed.length} package(s) failed to install. The lockfile was not updated; fix the problem and run install again.`,
-      );
-      return 1;
-    }
+    if (renderFailures(summary, this.output)) return 1;
 
     this.output.out(
-      `Installed ${summary.packageCount} package(s) (${summary.installedCount} location(s)). Lockfile ${summary.lockfile}.`,
+      `Installed ${summary.packageCount} package(s) (${summary.installedCount} location(s)).` +
+        `${summary.pruned.length > 0 ? ` Removed ${summary.pruned.length} unneeded package(s).` : ''}` +
+        ` Lockfile ${summary.lockfile}.`,
     );
     return 0;
   }

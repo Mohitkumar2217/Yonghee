@@ -253,3 +253,50 @@ test('downloadStream on an empty body returns an empty buffer and empty integrit
   assert.equal(result.status, 204);
   assert.equal(result.body.byteLength, 0);
 });
+
+test('defaultTimeoutMs aborts a hung request even when the call sets no timeout of its own', async () => {
+  const client = new NodeNetworkClient({
+    defaultTimeoutMs: 10,
+    maxAttempts: 1,
+    sleepImpl: instantSleep,
+    fetchImpl: (_url, options) =>
+      new Promise((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => {
+          const abortError = new Error('aborted');
+          abortError.name = 'AbortError';
+          reject(abortError);
+        });
+      }),
+  });
+
+  await assert.rejects(
+    () => client.get('https://example.com/hangs'),
+    (error: unknown) => {
+      assert.ok(error instanceof NetworkError);
+      assert.match(error.message, /timed out/);
+      return true;
+    },
+  );
+});
+
+test('a per-request timeoutMs overrides defaultTimeoutMs', async () => {
+  // Default is huge; the per-request 10ms must still win.
+  const client = new NodeNetworkClient({
+    defaultTimeoutMs: 60_000,
+    maxAttempts: 1,
+    sleepImpl: instantSleep,
+    fetchImpl: (_url, options) =>
+      new Promise((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => {
+          const abortError = new Error('aborted');
+          abortError.name = 'AbortError';
+          reject(abortError);
+        });
+      }),
+  });
+
+  await assert.rejects(
+    () => client.get('https://example.com/hangs', { timeoutMs: 10 }),
+    NetworkError,
+  );
+});

@@ -1,5 +1,3 @@
-import { rcompare } from 'semver';
-
 import { MyPmError } from './MyPmError.js';
 
 /**
@@ -19,22 +17,32 @@ export class PackageNotFoundError extends MyPmError {
 }
 
 /**
+ * Short, human-readable summary of what IS available: the newest few
+ * stable versions rather than every published one (popular packages
+ * have hundreds). The full list stays in `context.availableVersions`.
+ * Sorting here is a display heuristic (numeric-aware string compare),
+ * not semver precedence — this module deliberately has no semver dependency.
+ */
+function describeAvailableVersions(versions: readonly string[]): string {
+  if (versions.length === 0) return 'No versions are published.';
+  const stable = versions.filter((v) => !v.includes('-'));
+  const pool = stable.length > 0 ? stable : versions;
+  const newest = [...pool]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .slice(-5);
+  return `${versions.length} versions exist; newest: ${newest.join(', ')}.`;
+}
+
+/**
  * No published version of a package satisfies the requested semver range.
  */
 export class VersionResolutionError extends MyPmError {
   public readonly code = 'VERSION_RESOLUTION_FAILED';
 
   public constructor(packageName: string, range: string, availableVersions: readonly string[]) {
-    const availableVersionsDescription =
-      availableVersions.length > 5
-        ? `${availableVersions.length} versions exist; newest: ${[...availableVersions]
-            .sort(rcompare)
-            .slice(0, 5)
-            .join(', ')}`
-        : availableVersions.join(', ') || '(none)';
     super(
       `No version of "${packageName}" satisfies range "${range}". ` +
-        `Available versions: ${availableVersionsDescription}`,
+        describeAvailableVersions(availableVersions),
       { packageName, range, availableVersions },
     );
   }
@@ -153,15 +161,10 @@ export class ManifestError extends MyPmError {
   public readonly code = 'MANIFEST_ERROR';
 
   public constructor(reason: string, field?: string) {
-    super(
-      field
-        ? `Invalid package.json: ${reason} (field: "${field}")`
-        : `Invalid package.json: ${reason}`,
-      {
-        reason,
-        field,
-      },
-    );
+    super(field ? `package.json: ${reason} (field: "${field}")` : `package.json: ${reason}`, {
+      reason,
+      field,
+    });
   }
 }
 

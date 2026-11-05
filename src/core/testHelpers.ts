@@ -15,6 +15,29 @@ export interface FixturePackage {
 }
 
 /**
+ * A real, extractable archive for one fixture package version: an
+ * index.js exporting "<name>@<version>" and a package.json. Shared by
+ * the in-memory fake registry and the local HTTP registry used in
+ * end-to-end tests, so both serve identical bytes.
+ */
+export function buildFixtureTarball(
+  name: string,
+  version: string,
+  dependencies?: Record<string, string>,
+): Buffer {
+  return buildUstarTarball([
+    {
+      path: 'package/index.js',
+      content: `module.exports = ${JSON.stringify(`${name}@${version}`)};`,
+    },
+    {
+      path: 'package/package.json',
+      content: JSON.stringify({ name, version, ...(dependencies ? { dependencies } : {}) }),
+    },
+  ]);
+}
+
+/**
  * Builds a FakeRegistry whose tarballs are REAL archives (extractable by
  * the real `tar` package), with `dist.integrity` set to the true SHA-512
  * of those exact bytes — so the whole pipeline (cache integrity checks,
@@ -27,24 +50,19 @@ export function makeRealTarballRegistry(
   fileSystem: FileSystem,
 ): FakeRegistry {
   const registry = new FakeRegistry({}, { fileSystem });
+  seedRealPackages(registry, packages);
+  return registry;
+}
 
+/**
+ * Adds (or replaces, per package name) packages in an existing registry.
+ * Tests use this to "publish a new version" between two installs.
+ */
+export function seedRealPackages(registry: FakeRegistry, packages: FixturePackage[]): void {
   for (const pkg of packages) {
     const versions: Record<string, VersionMetadata> = {};
     for (const { version, dependencies } of pkg.versions) {
-      const tarball = buildUstarTarball([
-        {
-          path: 'package/index.js',
-          content: `module.exports = ${JSON.stringify(`${pkg.name}@${version}`)};`,
-        },
-        {
-          path: 'package/package.json',
-          content: JSON.stringify({
-            name: pkg.name,
-            version,
-            ...(dependencies ? { dependencies } : {}),
-          }),
-        },
-      ]);
+      const tarball = buildFixtureTarball(pkg.name, version, dependencies);
       registry.setTarballContent(pkg.name, version, tarball);
       versions[version] = {
         name: pkg.name,
@@ -60,6 +78,4 @@ export function makeRealTarballRegistry(
     const metadata: PackageMetadata = { name: pkg.name, distTags: { latest }, versions };
     registry.seed(metadata);
   }
-
-  return registry;
 }

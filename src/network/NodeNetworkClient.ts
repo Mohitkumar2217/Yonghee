@@ -30,6 +30,13 @@ export interface NodeNetworkClientOptions {
   maxAttempts?: number;
   /** Base delay for exponential backoff, in milliseconds. Default 200. */
   baseDelayMs?: number;
+  /**
+   * Timeout applied to every request that doesn't set its own
+   * `timeoutMs`. Covers connecting and receiving response headers; it
+   * does NOT bound a body that stalls after headers have arrived.
+   * Default: none.
+   */
+  defaultTimeoutMs?: number;
 }
 
 function defaultSleep(ms: number): Promise<void> {
@@ -68,12 +75,14 @@ export class NodeNetworkClient implements NetworkClient {
   private readonly sleepImpl: (ms: number) => Promise<void>;
   private readonly maxAttempts: number;
   private readonly baseDelayMs: number;
+  private readonly defaultTimeoutMs: number | undefined;
 
   public constructor(options: NodeNetworkClientOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.sleepImpl = options.sleepImpl ?? defaultSleep;
     this.maxAttempts = options.maxAttempts ?? 3;
     this.baseDelayMs = options.baseDelayMs ?? 200;
+    this.defaultTimeoutMs = options.defaultTimeoutMs;
   }
 
   public async get(url: string, options: RequestOptions = {}): Promise<NetworkResponse> {
@@ -145,9 +154,10 @@ export class NodeNetworkClient implements NetworkClient {
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       const timeoutController = new AbortController();
+      const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
       const timeoutId =
-        options.timeoutMs !== undefined
-          ? setTimeout(() => timeoutController.abort(), options.timeoutMs)
+        timeoutMs !== undefined
+          ? setTimeout(() => timeoutController.abort(), timeoutMs)
           : undefined;
 
       try {

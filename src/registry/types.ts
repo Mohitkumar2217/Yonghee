@@ -22,6 +22,9 @@ export interface VersionMetadata {
   devDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  /** Short human description, when the registry provides one (shown by `yonghee info`). */
+  description?: string;
+  license?: string;
   dist: DistInfo;
 }
 

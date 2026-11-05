@@ -1,11 +1,22 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { Command as CommanderCommand, CommanderError } from 'commander';
+import { Command as CommanderCommand, CommanderError, InvalidArgumentError } from 'commander';
 
 import { ConfigResolver, parseEnvConfig } from '../config/index.js';
 import type { ConfigValues, ResolvedConfig } from '../config/index.js';
-import { InitCommand, InstallCommand } from '../commands/index.js';
+import {
+  CacheCleanCommand,
+  CachePathCommand,
+  CacheStatsCommand,
+  InfoCommand,
+  InitCommand,
+  InstallCommand,
+  ListCommand,
+  RunCommand,
+  UninstallCommand,
+  UpdateCommand,
+} from '../commands/index.js';
 import type { CliOutput, Command } from '../commands/index.js';
 import type { PackageManager } from '../core/index.js';
 import { formatError } from './formatError.js';
@@ -21,6 +32,7 @@ export interface PackageManagerContext {
   /** Config's cacheDir with "~" expanded to an absolute path. */
   cacheDir: string;
   projectRoot: string;
+  env: NodeJS.ProcessEnv;
 }
 
 export interface RunDeps {
@@ -36,6 +48,14 @@ function expandHome(p: string): string {
   if (p === '~') return os.homedir();
   if (p.startsWith('~/') || p.startsWith('~\\')) return path.join(os.homedir(), p.slice(2));
   return p;
+}
+
+function parseDepth(value: string): number {
+  const depth = Number(value);
+  if (!Number.isInteger(depth) || depth < 0) {
+    throw new InvalidArgumentError('must be a whole number, 0 or greater');
+  }
+  return depth;
 }
 
 /**
@@ -63,7 +83,7 @@ export async function run(argv: readonly string[], deps: RunDeps): Promise<numbe
       writeErr: (text) => deps.output.err(text.trimEnd()),
     });
 
-  const buildPackageManager = (): PackageManager => {
+  const build = (): { packageManager: PackageManager; context: PackageManagerContext } => {
     const opts = program.opts<{
       verbose?: boolean;
       quiet?: boolean;
@@ -77,13 +97,16 @@ export async function run(argv: readonly string[], deps: RunDeps): Promise<numbe
     if (opts.cacheDir !== undefined) flag.cacheDir = opts.cacheDir;
 
     const { config } = new ConfigResolver().resolve({ flag, env: parseEnvConfig(deps.env) });
-    return deps.createPackageManager({
+    const context: PackageManagerContext = {
       options: { verbose, quiet: opts.quiet === true },
       config,
       cacheDir: path.resolve(deps.cwd, expandHome(config.cacheDir)),
       projectRoot: deps.cwd,
-    });
+      env: deps.env,
+    };
+    return { packageManager: deps.createPackageManager(context), context };
   };
+  const buildPackageManager = (): PackageManager => build().packageManager;
 
   const runCommand = async (command: Command): Promise<void> => {
     exitCode = await command.execute();
@@ -112,6 +135,72 @@ export async function run(argv: readonly string[], deps: RunDeps): Promise<numbe
           saveDev: options.saveDev === true,
         }),
       );
+    });
+
+  program
+    .command('uninstall')
+    .aliases(['remove', 'rm'])
+    .description('remove packages from package.json and node_modules')
+    .argument('<packages...>', 'packages to remove')
+    .action(async (packages: string[]) => {
+      await runCommand(new UninstallCommand(buildPackageManager(), deps.output, packages));
+    });
+
+  program
+    .command('update')
+    .alias('up')
+    .description('re-resolve dependencies to the newest versions allowed by package.json')
+    .action(async () => {
+      await runCommand(new UpdateCommand(buildPackageManager(), deps.output));
+    });
+
+  program
+    .command('list')
+    .alias('ls')
+    .description('show the installed dependency tree')
+    .option('--depth <n>', 'how many levels below direct dependencies to show', parseDepth, 0)
+    .action(async (options: { depth: number }) => {
+      await runCommand(
+        new ListCommand(buildPackageManager(), deps.output, { depth: options.depth }),
+      );
+    });
+
+  program
+    .command('run')
+    .description('run a script from package.json (pass extra arguments after --)')
+    .argument('<script>', 'script name')
+    .argument('[args...]', 'arguments appended to the script')
+    .action(async (script: string, args: string[]) => {
+      await runCommand(new RunCommand(buildPackageManager(), script, args));
+    });
+
+  program
+    .command('info')
+    .alias('view')
+    .description('show registry details for a package, e.g. express or express@^4')
+    .argument('<package>', 'package name, optionally with @range')
+    .action(async (spec: string) => {
+      await runCommand(new InfoCommand(buildPackageManager(), deps.output, spec));
+    });
+
+  const cache = program.command('cache').description('inspect or clear the package cache');
+  cache
+    .command('stats', { isDefault: true })
+    .description('show how many packages are cached and their size')
+    .action(async () => {
+      await runCommand(new CacheStatsCommand(buildPackageManager(), deps.output));
+    });
+  cache
+    .command('clean')
+    .description('delete everything in the cache')
+    .action(async () => {
+      await runCommand(new CacheCleanCommand(buildPackageManager(), deps.output));
+    });
+  cache
+    .command('path')
+    .description('print the cache directory')
+    .action(async () => {
+      await runCommand(new CachePathCommand(deps.output, build().context.cacheDir));
     });
 
   try {

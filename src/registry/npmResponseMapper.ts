@@ -89,6 +89,17 @@ function mapVersionEntry(
   const devDependencies = asStringRecord(obj['devDependencies']);
   const optionalDependencies = asStringRecord(obj['optionalDependencies']);
   const peerDependencies = asStringRecord(obj['peerDependencies']);
+  const description = typeof obj['description'] === 'string' ? obj['description'] : undefined;
+  // `license` is usually a string, but old packages used { type: "MIT" }.
+  const rawLicense = obj['license'];
+  const license =
+    typeof rawLicense === 'string'
+      ? rawLicense
+      : typeof rawLicense === 'object' &&
+          rawLicense !== null &&
+          typeof (rawLicense as Record<string, unknown>)['type'] === 'string'
+        ? ((rawLicense as Record<string, unknown>)['type'] as string)
+        : undefined;
 
   return {
     name: packageName,
@@ -97,6 +108,8 @@ function mapVersionEntry(
     ...(devDependencies !== undefined ? { devDependencies } : {}),
     ...(optionalDependencies !== undefined ? { optionalDependencies } : {}),
     ...(peerDependencies !== undefined ? { peerDependencies } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(license !== undefined ? { license } : {}),
     dist: { tarball, integrity, ...(shasum !== undefined ? { shasum } : {}) },
   };
 }
