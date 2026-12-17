@@ -5,7 +5,8 @@ import type { Cache } from '../cache/index.js';
 import type { FileSystem } from '../filesystem/index.js';
 import type { LayoutPlan } from '../flattener/index.js';
 import type { DependencyGraph, PackageNode } from '../graph/index.js';
-import type { Logger } from '../logging/index.js';
+import type { Logger, ProgressReporter } from '../logging/index.js';
+import { NoopProgressReporter } from '../logging/index.js';
 import type { Registry } from '../registry/index.js';
 import type { TarExtractor } from './TarExtractor.js';
 
@@ -60,6 +61,7 @@ export class Installer {
     private readonly registry: Registry,
     private readonly tarExtractor: TarExtractor,
     private readonly logger: Logger,
+    private readonly progress: ProgressReporter = new NoopProgressReporter(),
   ) {}
 
   public async apply(
@@ -73,8 +75,14 @@ export class Installer {
     const cachedPathByNodeKey = new Map<string, string>();
     const failed: InstallFailure[] = [];
     let installedCount = 0;
+    const totalEntries = plan.entries.length;
 
-    for (const entry of plan.entries) {
+    if (totalEntries > 0) {
+      this.progress.start(totalEntries, 'Installing');
+    }
+
+    for (let i = 0; i < plan.entries.length; i++) {
+      const entry = plan.entries[i]!;
       try {
         let cachedTarballPath = cachedPathByNodeKey.get(entry.nodeKey);
         if (!cachedTarballPath) {
@@ -103,7 +111,15 @@ export class Installer {
           targetPath: entry.targetPath,
           error: normalizedError,
         });
+      } finally {
+        if (totalEntries > 0) {
+          this.progress.update(i + 1, entry.nodeKey);
+        }
       }
+    }
+
+    if (totalEntries > 0) {
+      this.progress.finish('Installed');
     }
 
     // Best-effort scratch cleanup; failing to remove it isn't itself an

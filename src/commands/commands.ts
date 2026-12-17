@@ -24,22 +24,24 @@ export class InstallCommand implements Command {
   ) {}
 
   public async execute(): Promise<number> {
+    const startTime = Date.now();
     const summary = await this.packageManager.install(this.options);
-    return this.render(summary);
+    const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+    return this.render(summary, elapsedSec);
   }
 
-  private render(summary: InstallSummary): number {
+  private render(summary: InstallSummary, elapsedSec: string): number {
     for (const pkg of summary.added) {
       this.output.out(`+ ${pkg.name}@${pkg.range}${pkg.dev ? ' (dev)' : ''}`);
     }
 
     if (renderFailures(summary, this.output)) return 1;
 
-    this.output.out(
-      `Installed ${summary.packageCount} package(s) (${summary.installedCount} location(s)).` +
-        `${summary.pruned.length > 0 ? ` Removed ${summary.pruned.length} unneeded package(s).` : ''}` +
-        ` Lockfile ${summary.lockfile}.`,
-    );
+    const parts = [`added ${summary.packageCount} package(s) (${summary.installedCount} location(s))`];
+    if (summary.pruned.length > 0) {
+      parts.push(`removed ${summary.pruned.length} package(s)`);
+    }
+    this.output.out(`${parts.join(', ')} in ${elapsedSec}s (lockfile ${summary.lockfile}).`);
     return 0;
   }
 }

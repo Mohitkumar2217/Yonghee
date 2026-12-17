@@ -2,8 +2,9 @@ import { FileSystemCache } from '../cache/index.js';
 import { NodeScriptRunner, PackageManager } from '../core/index.js';
 import { NodeFileSystem } from '../filesystem/index.js';
 import { Installer, NodeTarExtractor } from '../installer/index.js';
-import { ConsoleLogger } from '../logging/index.js';
+import { ConsoleLogger, NoopProgressReporter } from '../logging/index.js';
 import type { LogLevel } from '../logging/index.js';
+import { TerminalProgressReporter } from './TerminalProgressReporter.js';
 import { NodeNetworkClient } from '../network/index.js';
 import { NpmRegistry } from '../registry/index.js';
 import type { PackageManagerContext } from './run.js';
@@ -29,7 +30,17 @@ export function createProductionPackageManager(context: PackageManagerContext): 
   const network = new NodeNetworkClient({ defaultTimeoutMs: context.config.timeout });
   const registry = new NpmRegistry(network, fileSystem, { registryUrl: context.config.registry });
   const cache = new FileSystemCache(fileSystem, { cacheDir: context.cacheDir });
-  const installer = new Installer(fileSystem, cache, registry, new NodeTarExtractor(), logger);
+  const progress = context.options.quiet
+    ? new NoopProgressReporter()
+    : new TerminalProgressReporter();
+  const installer = new Installer(
+    fileSystem,
+    cache,
+    registry,
+    new NodeTarExtractor(),
+    logger,
+    progress,
+  );
 
   return new PackageManager({
     fileSystem,
