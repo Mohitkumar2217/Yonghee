@@ -1,0 +1,8 @@
+{
+  "files.associations": {
+    "yonghee-lock.yh": "json"
+  },
+  "material-icon-theme.files.associations": {
+    "yonghee-lock.yh": "lock"
+  }
+}

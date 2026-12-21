@@ -100,10 +100,12 @@ test('install <pkg> prints what was added and a summary, exit 0', async () => {
 
   assert.equal(await rig.exec(['install', 'alpha']), 0);
 
-  assert.deepEqual(rig.stdout, [
-    '+ alpha@^1.0.0',
-    'Installed 1 package(s) (1 location(s)). Lockfile created.',
-  ]);
+  assert.equal(rig.stdout.length, 2);
+  assert.equal(rig.stdout[0], '+ alpha@^1.0.0');
+  assert.match(
+    rig.stdout[1]!,
+    /^added 1 package\(s\) \(1 location\(s\)\) in \d+\.\ds \(lockfile created\)\.$/,
+  );
   assert.equal(rig.stderr.length, 0);
   assert.equal(await rig.fs.exists('/project/node_modules/alpha'), true);
 });
@@ -144,7 +146,7 @@ test('a package that fails to install makes the command exit 1 and report the fa
   assert.equal(await rig.exec(['install', 'alpha']), 1);
   assert.match(rig.stderr.join('\n'), /failed: alpha@1\.0\.0/);
   assert.match(rig.stderr.join('\n'), /lockfile was not updated/);
-  assert.equal(await rig.fs.exists('/project/yonghee-lock.json'), false);
+  assert.equal(await rig.fs.exists('/project/yonghee-lock.yh'), false);
 });
 
 test('an unexpected (non-domain) error is reported generically with exit 1', async () => {

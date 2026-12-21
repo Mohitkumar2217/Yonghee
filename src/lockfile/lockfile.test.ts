@@ -105,31 +105,31 @@ test('write then read round-trips the lockfile exactly', async () => {
   const lock = generateLockfile(graph, manifest);
   const fs = new InMemoryFileSystem(['/project']);
 
-  await new LockfileWriter(fs).write('/project/yonghee-lock.json', lock);
-  const read = await new LockfileReader(fs).read('/project/yonghee-lock.json');
+  await new LockfileWriter(fs).write('/project/yonghee-lock.yh', lock);
+  const read = await new LockfileReader(fs).read('/project/yonghee-lock.yh');
 
   assert.deepEqual(read, lock);
 });
 
 test('read returns null when no lockfile exists', async () => {
   const fs = new InMemoryFileSystem(['/project']);
-  assert.equal(await new LockfileReader(fs).read('/project/yonghee-lock.json'), null);
+  assert.equal(await new LockfileReader(fs).read('/project/yonghee-lock.yh'), null);
 });
 
 test('read throws LockfileError on malformed JSON', async () => {
   const fs = new InMemoryFileSystem(['/project']);
-  await fs.writeFile('/project/yonghee-lock.json', '{ not json');
+  await fs.writeFile('/project/yonghee-lock.yh', '{ not json');
   await assert.rejects(
-    () => new LockfileReader(fs).read('/project/yonghee-lock.json'),
+    () => new LockfileReader(fs).read('/project/yonghee-lock.yh'),
     LockfileError,
   );
 });
 
 test('read throws LockfileError when lockfileVersion is missing', async () => {
   const fs = new InMemoryFileSystem(['/project']);
-  await fs.writeFile('/project/yonghee-lock.json', JSON.stringify({ packages: {} }));
+  await fs.writeFile('/project/yonghee-lock.yh', JSON.stringify({ packages: {} }));
   await assert.rejects(
-    () => new LockfileReader(fs).read('/project/yonghee-lock.json'),
+    () => new LockfileReader(fs).read('/project/yonghee-lock.yh'),
     LockfileError,
   );
 });
@@ -137,7 +137,7 @@ test('read throws LockfileError when lockfileVersion is missing', async () => {
 test('read rejects a lockfile from a newer version of yonghee', async () => {
   const fs = new InMemoryFileSystem(['/project']);
   await fs.writeFile(
-    '/project/yonghee-lock.json',
+    '/project/yonghee-lock.yh',
     JSON.stringify({
       lockfileVersion: 999,
       rootManifestHash: 'x',
@@ -146,7 +146,7 @@ test('read rejects a lockfile from a newer version of yonghee', async () => {
     }),
   );
   await assert.rejects(
-    () => new LockfileReader(fs).read('/project/yonghee-lock.json'),
+    () => new LockfileReader(fs).read('/project/yonghee-lock.yh'),
     (error: unknown) => {
       assert.ok(error instanceof LockfileError);
       assert.match(error.message, /newer version/);
@@ -158,7 +158,7 @@ test('read rejects a lockfile from a newer version of yonghee', async () => {
 test('read rejects a package entry missing integrity', async () => {
   const fs = new InMemoryFileSystem(['/project']);
   await fs.writeFile(
-    '/project/yonghee-lock.json',
+    '/project/yonghee-lock.yh',
     JSON.stringify({
       lockfileVersion: CURRENT_LOCKFILE_VERSION,
       rootManifestHash: 'x',
@@ -167,7 +167,7 @@ test('read rejects a package entry missing integrity', async () => {
     }),
   );
   await assert.rejects(
-    () => new LockfileReader(fs).read('/project/yonghee-lock.json'),
+    () => new LockfileReader(fs).read('/project/yonghee-lock.yh'),
     LockfileError,
   );
 });
@@ -175,7 +175,7 @@ test('read rejects a package entry missing integrity', async () => {
 test('read rejects a dependencyTree entry pointing at an unknown package', async () => {
   const fs = new InMemoryFileSystem(['/project']);
   await fs.writeFile(
-    '/project/yonghee-lock.json',
+    '/project/yonghee-lock.yh',
     JSON.stringify({
       lockfileVersion: CURRENT_LOCKFILE_VERSION,
       rootManifestHash: 'x',
@@ -184,7 +184,7 @@ test('read rejects a dependencyTree entry pointing at an unknown package', async
     }),
   );
   await assert.rejects(
-    () => new LockfileReader(fs).read('/project/yonghee-lock.json'),
+    () => new LockfileReader(fs).read('/project/yonghee-lock.yh'),
     LockfileError,
   );
 });
@@ -193,10 +193,10 @@ test('writer leaves no temp files behind after a successful write', async () => 
   const { manifest, graph } = await resolveConflictScenario();
   const fs = new InMemoryFileSystem(['/project']);
   await new LockfileWriter(fs).write(
-    '/project/yonghee-lock.json',
+    '/project/yonghee-lock.yh',
     generateLockfile(graph, manifest),
   );
-  assert.deepEqual(await fs.readdir('/project'), ['yonghee-lock.json']);
+  assert.deepEqual(await fs.readdir('/project'), ['yonghee-lock.yh']);
 });
 
 test('isLockfileStale is false for an unchanged manifest and true after a range change', async () => {

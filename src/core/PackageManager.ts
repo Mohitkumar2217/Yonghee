@@ -99,7 +99,7 @@ export interface InfoResult {
 }
 
 const MANIFEST_FILE = 'package.json';
-const LOCKFILE_FILE = 'yonghee-lock.json';
+const LOCKFILE_FILE = 'yonghee-lock.yh';
 
 function defaultProjectName(projectRoot: string): string {
   const sanitized = path

@@ -17,7 +17,7 @@ const HINTS: Record<string, string> = {
     'A download did not match its expected checksum. Nothing was written. Try again; if it persists, the registry data may be corrupt.',
   EXTRACTION_FAILED:
     'The package archive was rejected or could not be unpacked. Nothing was written for it.',
-  LOCKFILE_ERROR: 'Delete yonghee-lock.json and run install again to regenerate it.',
+  LOCKFILE_ERROR: 'Delete yonghee-lock.yh and run install again to regenerate it.',
   MANIFEST_ERROR: 'Check package.json, or run "yonghee init" to create one.',
   CONFIG_ERROR: 'Check your --registry / --cache-dir flags and YONGHEE_* environment variables.',
   FILESYSTEM_ERROR: 'Check file permissions and available disk space.',

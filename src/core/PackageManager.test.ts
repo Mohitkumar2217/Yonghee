@@ -138,7 +138,7 @@ test('install from package.json resolves, extracts real files, and creates a loc
     // alpha ^1.0.0 resolves to the highest match, 1.2.0
     assert.equal(await read('node_modules/alpha/index.js'), 'module.exports = "alpha@1.2.0";');
 
-    const lock = await readJson('yonghee-lock.json');
+    const lock = await readJson('yonghee-lock.yh');
     assert.deepEqual(Object.keys(lock['packages'] as object).sort(), ['alpha@1.2.0', 'beta@2.0.0']);
   });
 });
@@ -199,7 +199,7 @@ test('install --save-dev writes to devDependencies and flags the lockfile entry 
     const manifest = await readJson('package.json');
     assert.deepEqual(manifest['devDependencies'], { alpha: '^1.2.0' });
     assert.equal(manifest['dependencies'], undefined);
-    const lock = await readJson('yonghee-lock.json');
+    const lock = await readJson('yonghee-lock.yh');
     assert.equal(
       ((lock['packages'] as Record<string, { dev?: boolean }>)['alpha@1.2.0'] ?? {}).dev,
       true,
@@ -242,13 +242,13 @@ test('re-running install is idempotent: lockfile "unchanged" the second time', a
     await writeManifest({ name: 'app', version: '1.0.0', dependencies: { beta: '^2.0.0' } });
 
     const first = await pm.install();
-    const lockAfterFirst = await read('yonghee-lock.json');
+    const lockAfterFirst = await read('yonghee-lock.yh');
     const second = await pm.install();
 
     assert.equal(first.lockfile, 'created');
     assert.equal(second.lockfile, 'unchanged');
     assert.equal(second.failed.length, 0);
-    assert.equal(await read('yonghee-lock.json'), lockAfterFirst);
+    assert.equal(await read('yonghee-lock.yh'), lockAfterFirst);
   });
 });
 
@@ -267,7 +267,7 @@ test('changing package.json makes the next install report the lockfile as "updat
 test('a corrupt lockfile surfaces as a LockfileError rather than being silently overwritten', async () => {
   await withHarness(SIMPLE, async ({ pm, writeManifest, projectRoot }) => {
     await writeManifest({ name: 'app', version: '1.0.0', dependencies: { alpha: '^1.0.0' } });
-    await writeFile(path.join(projectRoot, 'yonghee-lock.json'), '{ definitely not json');
+    await writeFile(path.join(projectRoot, 'yonghee-lock.yh'), '{ definitely not json');
 
     await assert.rejects(() => pm.install(), LockfileError);
   });
@@ -293,7 +293,7 @@ test('when a package fails to install, the failure is reported, the lockfile is 
     // pin dedups it, so beta's tree is the other successful install.
     assert.equal(await read('node_modules/beta/index.js'), 'module.exports = "beta@2.0.0";');
     await assert.rejects(() => readFile(path.join(projectRoot, 'node_modules/alpha/index.js')));
-    await assert.rejects(() => readFile(path.join(projectRoot, 'yonghee-lock.json')));
+    await assert.rejects(() => readFile(path.join(projectRoot, 'yonghee-lock.yh')));
   });
 });
 
@@ -319,7 +319,7 @@ test('uninstall removes the dependency from package.json, prunes it and its orph
     assert.deepEqual((await readJson('package.json'))['dependencies'], {});
     await assert.rejects(() => readFile(path.join(projectRoot, 'node_modules/beta/index.js')));
     await assert.rejects(() => readFile(path.join(projectRoot, 'node_modules/alpha/index.js')));
-    assert.deepEqual((await readJson('yonghee-lock.json'))['packages'], {});
+    assert.deepEqual((await readJson('yonghee-lock.yh'))['packages'], {});
   });
 });
 
@@ -365,12 +365,12 @@ test('uninstalling something that is not a dependency fails and changes nothing'
     await writeManifest({ name: 'app', version: '1.0.0', dependencies: { alpha: '^1.0.0' } });
     await pm.install();
     const manifestBefore = await read('package.json');
-    const lockBefore = await read('yonghee-lock.json');
+    const lockBefore = await read('yonghee-lock.yh');
 
     await assert.rejects(() => pm.uninstall(['alpha', 'not-installed']), ManifestError);
 
     assert.equal(await read('package.json'), manifestBefore);
-    assert.equal(await read('yonghee-lock.json'), lockBefore);
+    assert.equal(await read('yonghee-lock.yh'), lockBefore);
     assert.equal(await read('node_modules/alpha/index.js'), 'module.exports = "alpha@1.2.0";');
   });
 });

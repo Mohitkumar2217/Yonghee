@@ -120,7 +120,7 @@ test('full lifecycle: init, install, list, update, uninstall', async () => {
     const install = await yonghee(['install', 'beta']);
     assert.equal(install.code, 0, install.stderr);
     assert.match(install.stdout, /\+ beta@\^2\.0\.0/);
-    assert.match(install.stdout, /Installed 2 package\(s\)/);
+    assert.match(install.stdout, /added 2 package\(s\)/);
     assert.equal(await read('node_modules/beta/index.js'), 'module.exports = "beta@2.0.0";');
     assert.equal(await read('node_modules/alpha/index.js'), 'module.exports = "alpha@1.2.0";');
     const manifest = JSON.parse(await read('package.json')) as {
@@ -165,7 +165,7 @@ test('the conflict scenario installs hoisted and nested copies over real HTTP', 
       await read('node_modules/b/node_modules/c/index.js'),
       'module.exports = "c@1.5.0";',
     );
-    const lock = JSON.parse(await read('yonghee-lock.json')) as {
+    const lock = JSON.parse(await read('yonghee-lock.yh')) as {
       packages: Record<string, unknown>;
     };
     assert.deepEqual(Object.keys(lock.packages).sort(), [
@@ -198,13 +198,13 @@ test('two fresh projects installing the same thing get byte-identical lockfiles'
   await withEnv(CONFLICT, async ({ yonghee, read, project, cacheDir }) => {
     await yonghee(['init', '--name', 'same']);
     await yonghee(['install', 'a']);
-    const first = await read('yonghee-lock.json');
+    const first = await read('yonghee-lock.yh');
 
     const other = path.join(path.dirname(project), 'other');
     await mkdir(other);
     await yonghee(['init', '--name', 'same'], { cwd: other });
     await yonghee(['install', 'a'], { cwd: other });
-    const second = await readFile(path.join(other, 'yonghee-lock.json'), 'utf8');
+    const second = await readFile(path.join(other, 'yonghee-lock.yh'), 'utf8');
 
     assert.equal(second, first);
     assert.ok(cacheDir.length > 0);
@@ -222,7 +222,7 @@ test('a tarball that does not match its advertised checksum is rejected: exit 1,
     assert.match(result.stderr, /failed: alpha@1\.2\.0/);
     assert.match(result.stderr, /Integrity check failed/);
     await assert.rejects(() => readFile(path.join(project, 'node_modules', 'alpha', 'index.js')));
-    await assert.rejects(() => readFile(path.join(project, 'yonghee-lock.json')));
+    await assert.rejects(() => readFile(path.join(project, 'yonghee-lock.yh')));
   });
 });
 
